@@ -30,7 +30,7 @@ function createMainWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 660,
     show: false,
-    title: 'Tool Workbench',
+    title: 'TinkerBox',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: process.platform === 'darwin' ? { x: 16, y: 16 } : undefined,
     backgroundColor: '#0f172a',
@@ -81,7 +81,7 @@ if (!gotSingleInstanceLock) {
   })
 
   app.whenReady().then(async () => {
-    app.setAppUserModelId('com.personal.tool-workbench')
+    app.setAppUserModelId('com.roverscode.tinkerbox')
 
     const allowlist = new SessionFileAllowlist()
     const settingsStore = new SettingsStore(app.getPath('userData'))

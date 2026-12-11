@@ -46,7 +46,7 @@ export function Sidebar() {
         </div>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            Tool Workbench
+            TinkerBox
           </p>
         </div>
       </div>

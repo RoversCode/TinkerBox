@@ -1,5 +1,5 @@
 {
-  "name": "tool-workbench",
+  "name": "tinkerbox",
   "version": "0.1.0",
   "private": true,
   "description": "Cross-platform personal desktop utility workbench for macOS and Windows",

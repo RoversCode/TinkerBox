@@ -1,5 +1,5 @@
-appId: com.personal.tool-workbench
-productName: Tool Workbench
+appId: com.roverscode.tinkerbox
+productName: TinkerBox
 directories:
   buildResources: resources
   output: dist

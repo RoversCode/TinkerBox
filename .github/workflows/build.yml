@@ -16,10 +16,10 @@ jobs:
         include:
           - os: macos-latest
             package_cmd: npm run package:mac
-            artifact_name: tool-workbench-macos-arm64
+            artifact_name: tinkerbox-macos-arm64
           - os: windows-latest
             package_cmd: npm run package:win
-            artifact_name: tool-workbench-windows-x64
+            artifact_name: tinkerbox-windows-x64
 
     steps:
       - name: Checkout

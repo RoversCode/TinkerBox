@@ -68,7 +68,7 @@ export function App() {
       <div className="flex h-full items-center justify-center bg-slate-50 text-slate-500 dark:bg-slate-950 dark:text-slate-400">
         <div className="flex items-center gap-2.5 text-sm">
           <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
-          <span>正在加载 Tool Workbench…</span>
+          <span>正在加载 TinkerBox…</span>
         </div>
       </div>
     )
