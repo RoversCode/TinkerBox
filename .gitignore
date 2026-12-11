@@ -1,0 +1,20 @@
+node_modules/
+out/
+dist/
+coverage/
+.DS_Store
+Thumbs.db
+*.log
+*.tsbuildinfo
+npm-debug.log*
+
+# Generated static assets copied from node_modules at install/build time
+src/renderer/public/pdfjs/
+
+# Optional local-only bundled external binaries (never commit large binaries to git)
+resources/bin/*
+!resources/bin/.gitkeep
+
+# Local env overrides
+.env
+.env.local

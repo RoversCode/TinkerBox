@@ -1,0 +1,2 @@
+# Optional local-only bundled external binaries placed during build/packaging.
+# Do not commit large binaries to Git.

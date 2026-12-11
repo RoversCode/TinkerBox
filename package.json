@@ -1,0 +1,45 @@
+{
+  "name": "tool-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-platform personal desktop utility workbench for macOS and Windows",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "postinstall": "node scripts/copy-pdfjs-assets.mjs && node scripts/ensure-electron-binary.mjs",
+    "prepare:electron": "node scripts/ensure-electron-binary.mjs",
+    "prepare:pdfjs": "node scripts/copy-pdfjs-assets.mjs",
+    "dev": "npm run prepare:electron && npm run prepare:pdfjs && electron-vite dev",
+    "build": "npm run prepare:pdfjs && electron-vite build",
+    "preview": "npm run prepare:electron && npm run build && electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "package:mac": "npm run build && electron-builder --mac --arm64",
+    "package:mac:dir": "npm run build && electron-builder --mac --arm64 --dir",
+    "package:win": "npm run build && electron-builder --win --x64",
+    "package:win:dir": "npm run build && electron-builder --win --x64 --dir"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "lucide-react": "^1.89.0",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.0"
+  }
+}
