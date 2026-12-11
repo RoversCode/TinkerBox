@@ -31,11 +31,13 @@ export function CommandPalette() {
         e.preventDefault()
         setOpen(!useWorkbenchStore.getState().commandPaletteOpen)
       } else if (e.key === 'Escape' && useWorkbenchStore.getState().commandPaletteOpen) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
         setOpen(false)
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [setOpen])
 
   useEffect(() => {
@@ -150,7 +152,7 @@ export function CommandPalette() {
                 items[selectedIdx].onSelect()
               }
             }}
-            placeholder="输入工具名、格式（如 pdf / webp / 裁切 / 压缩）…"
+            placeholder="输入工具名、格式（如 ncm / mp3 / pdf / webp / 裁切）…"
             className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100"
           />
           <kbd className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">

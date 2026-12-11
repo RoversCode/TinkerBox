@@ -30,7 +30,26 @@ const MIME_MAP: Record<string, string> = {
   '.tiff': 'image/tiff',
   '.bmp': 'image/bmp',
   '.ico': 'image/x-icon',
-  '.pdf': 'application/pdf'
+  '.pdf': 'application/pdf',
+  '.mp3': 'audio/mpeg',
+  '.flac': 'audio/flac',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.m4b': 'audio/mp4',
+  '.m4r': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.ogg': 'audio/ogg',
+  '.oga': 'audio/ogg',
+  '.opus': 'audio/ogg; codecs=opus',
+  '.aiff': 'audio/aiff',
+  '.aif': 'audio/aiff',
+  '.weba': 'audio/webm',
+  '.webm': 'audio/webm',
+  '.wma': 'audio/x-ms-wma',
+  '.ape': 'audio/x-ape',
+  '.wv': 'audio/x-wavpack',
+  '.mka': 'audio/x-matroska',
+  '.caf': 'audio/x-caf'
 }
 
 export function registerLocalMediaProtocolHandler(allowlist: SessionFileAllowlist): void {

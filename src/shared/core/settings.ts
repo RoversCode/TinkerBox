@@ -14,7 +14,7 @@ export const AppSettingsSchema = z.object({
   defaultOutputMode: OutputLocationModeSchema.default('source-dir'),
   defaultOutputDir: z.string().default(''),
   defaultConflictPolicy: ConflictPolicySchema.default('auto-rename'),
-  pinnedToolIds: z.array(z.string()).default(['image-process', 'pdf-to-image']),
+  pinnedToolIds: z.array(z.string()).default(['image-process', 'pdf-to-image', 'audio-process']),
   binaryOverrides: z
     .record(z.string(), z.string())
     .default({}),

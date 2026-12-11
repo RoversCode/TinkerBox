@@ -7,6 +7,10 @@ interface OutputStrategyBarProps {
   conflictPolicy: ConflictPolicy
   filenameSuffix?: string
   showSuffix?: boolean
+  /** Hide output location controls when WorkbenchActionFooter already pins them at the bottom. */
+  hideLocation?: boolean
+  /** Render flat without outer card container when nested inside a collapsible section. */
+  embedded?: boolean
   onChange: (patch: {
     outputMode?: OutputLocationMode
     customOutputDir?: string
@@ -21,6 +25,8 @@ export function OutputStrategyBar({
   conflictPolicy,
   filenameSuffix = '',
   showSuffix = false,
+  hideLocation = false,
+  embedded = false,
   onChange
 }: OutputStrategyBarProps) {
   const handlePickDir = async () => {
@@ -34,25 +40,35 @@ export function OutputStrategyBar({
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/60">
-      <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">输出设置</div>
+    <div
+      className={
+        embedded
+          ? 'space-y-3'
+          : 'space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/60'
+      }
+    >
+      {!embedded && (
+        <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">输出设置</div>
+      )}
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <label className="space-y-1">
-          <span className="block text-[11px] text-slate-500 dark:text-slate-400">输出位置</span>
-          <select
-            value={outputMode}
-            onChange={(e) =>
-              onChange({ outputMode: e.target.value as OutputLocationMode })
-            }
-            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-          >
-            <option value="source-dir">源文件同目录</option>
-            <option value="custom-dir">自定义目录</option>
-          </select>
-        </label>
+      <div className={hideLocation ? 'space-y-2.5' : 'grid grid-cols-1 gap-2.5 sm:grid-cols-2'}>
+        {!hideLocation && (
+          <label className="space-y-1">
+            <span className="block text-[11px] text-slate-500 dark:text-slate-400">输出位置</span>
+            <select
+              value={outputMode}
+              onChange={(e) =>
+                onChange({ outputMode: e.target.value as OutputLocationMode })
+              }
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+            >
+              <option value="source-dir">源文件同目录</option>
+              <option value="custom-dir">自定义目录</option>
+            </select>
+          </label>
+        )}
 
-        <label className="space-y-1">
+        <label className="block space-y-1">
           <span className="block text-[11px] text-slate-500 dark:text-slate-400">重名处理</span>
           <select
             value={conflictPolicy}
@@ -68,7 +84,13 @@ export function OutputStrategyBar({
         </label>
       </div>
 
-      {outputMode === 'custom-dir' && (
+      {conflictPolicy === 'overwrite' && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+          注意：将直接覆盖目标目录中的同名旧文件且不可恢复。
+        </p>
+      )}
+
+      {!hideLocation && outputMode === 'custom-dir' && (
         <div className="flex items-center gap-2">
           <input
             readOnly

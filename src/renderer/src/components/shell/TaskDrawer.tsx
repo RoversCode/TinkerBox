@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import {
   AlertCircle,
   Ban,
@@ -8,14 +9,35 @@ import {
   X
 } from 'lucide-react'
 import { useWorkbenchStore } from '@renderer/stores/workbench-store'
-import { formatBytes, formatSavedDelta, formatTimeAgo } from '@renderer/utils/format'
+import {
+  formatBytes,
+  formatSavedDelta,
+  formatTimeAgo,
+  getOpenFolderLabel,
+  getRevealFileLabel
+} from '@renderer/utils/format'
 
 export function TaskDrawer() {
   const open = useWorkbenchStore((s) => s.taskDrawerOpen)
   const setOpen = useWorkbenchStore((s) => s.setTaskDrawerOpen)
+  const platform = useWorkbenchStore((s) => s.appInfo?.platform)
   const tasks = useWorkbenchStore((s) => s.tasks)
   const cancelTask = useWorkbenchStore((s) => s.cancelTask)
   const clearFinishedTasks = useWorkbenchStore((s) => s.clearFinishedTasks)
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || useWorkbenchStore.getState().commandPaletteOpen) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        setOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, setOpen])
 
   if (!open) return null
 
@@ -66,12 +88,16 @@ export function TaskDrawer() {
           {tasks.length === 0 ? (
             <div className="flex h-52 flex-col items-center justify-center text-center text-sm text-slate-400">
               <p>当前没有任务记录</p>
-              <p className="mt-1 text-xs text-slate-400/80">执行图片转换或 PDF 导出后会在这里实时显示</p>
+              <p className="mt-1 text-xs text-slate-400/80">
+                执行图片、PDF 或音频处理后会在这里实时显示
+              </p>
             </div>
           ) : (
             tasks.map((task) => {
               const delta =
-                task.artifact?.inputSize && task.artifact?.outputSize !== undefined
+                !task.artifact?.skipped &&
+                task.artifact?.inputSize &&
+                task.artifact?.outputSize !== undefined
                   ? formatSavedDelta(task.artifact.inputSize, task.artifact.outputSize)
                   : null
 
@@ -86,7 +112,11 @@ export function TaskDrawer() {
                         {task.status === 'running' || task.status === 'queued' ? (
                           <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-500" />
                         ) : task.status === 'completed' ? (
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                          task.artifact?.skipped ? (
+                            <Ban className="h-4 w-4 shrink-0 text-amber-500" />
+                          ) : (
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                          )
                         ) : task.status === 'cancelled' ? (
                           <Ban className="h-4 w-4 shrink-0 text-amber-500" />
                         ) : (
@@ -112,20 +142,28 @@ export function TaskDrawer() {
                       </button>
                     )}
 
-                    {task.status === 'completed' && (task.outputPath || task.outputDir) && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void window.workbench.revealInFolder(
-                            task.outputPath ?? task.outputDir ?? ''
-                          )
-                        }
-                        className="flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-indigo-500"
-                      >
-                        <FolderOpen className="h-3.5 w-3.5" />
-                        <span>定位</span>
-                      </button>
-                    )}
+                    {task.status === 'completed' &&
+                      !task.artifact?.skipped &&
+                      (task.outputPath || task.outputDir) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (task.outputPath) {
+                              void window.workbench.revealInFolder(task.outputPath)
+                            } else if (task.outputDir) {
+                              void window.workbench.openPath(task.outputDir)
+                            }
+                          }}
+                          className="flex shrink-0 items-center gap-1 rounded-md border border-emerald-300/80 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                        >
+                          <FolderOpen className="h-3.5 w-3.5" />
+                          <span>
+                            {task.outputPath
+                              ? getRevealFileLabel(platform)
+                              : getOpenFolderLabel(platform)}
+                          </span>
+                        </button>
+                      )}
                   </div>
 
                   {(task.status === 'running' || task.status === 'queued') && (
@@ -137,7 +175,9 @@ export function TaskDrawer() {
                     </div>
                   )}
 
-                  {task.status === 'completed' && task.artifact?.outputSize !== undefined && (
+                  {task.status === 'completed' &&
+                    !task.artifact?.skipped &&
+                    task.artifact?.outputSize !== undefined && (
                     <div className="mt-2 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                       <span>
                         {formatBytes(task.artifact.inputSize)} →{' '}

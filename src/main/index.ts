@@ -15,6 +15,7 @@ import {
 } from './core/local-media-protocol'
 import { SettingsStore } from './core/settings-store'
 import { TaskManager } from './core/task-manager'
+import { cleanupAudioPreviewCache } from './tools/audio-process/preview-cache'
 import { getBackendToolHandler } from './tools/registry'
 
 // Electron requires registerSchemesAsPrivileged to be called ONCE before app.whenReady().
@@ -88,7 +89,7 @@ if (!gotSingleInstanceLock) {
     const initialSettings = await settingsStore.load()
 
     const dependencyManager = new DependencyManager({
-      resourcesPath: process.resourcesPath,
+      resourcesPath: app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources'),
       getOverrides: () => settingsStore.getSnapshot().binaryOverrides
     })
 
@@ -143,7 +144,7 @@ if (!gotSingleInstanceLock) {
     if (isShuttingDown || !taskManager) return
     event.preventDefault()
     isShuttingDown = true
-    void taskManager.shutdown().finally(() => {
+    void Promise.allSettled([taskManager.shutdown(), cleanupAudioPreviewCache()]).finally(() => {
       app.quit()
     })
   })

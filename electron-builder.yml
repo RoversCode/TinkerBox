@@ -10,15 +10,15 @@ asar: true
 asarUnpack:
   - "**/node_modules/sharp/**/*"
   - "**/node_modules/@img/**/*"
-extraResources:
-  - from: resources/bin
-    to: bin
-    filter:
-      - "**/*"
-      - "!.gitkeep"
 mac:
   category: public.app-category.utilities
   icon: resources/icons/icon.png
+  extraResources:
+    - from: resources/bin/darwin-arm64
+      to: bin/darwin-arm64
+      filter:
+        - "**/*"
+        - "!.gitkeep"
   target:
     - target: dmg
       arch:
@@ -28,6 +28,12 @@ mac:
         - arm64
 win:
   icon: resources/icons/icon.png
+  extraResources:
+    - from: resources/bin/win32-x64
+      to: bin/win32-x64
+      filter:
+        - "**/*"
+        - "!.gitkeep"
   target:
     - target: nsis
       arch:

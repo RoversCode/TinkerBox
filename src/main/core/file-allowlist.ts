@@ -3,7 +3,7 @@ import { basename, extname, join, resolve } from 'node:path'
 import type { DroppedFileInfo } from '@shared/core/task-types'
 
 const MAX_DIRECTORY_DEPTH = 3
-const MAX_FILES_PER_DROP = 500
+const MAX_FILES_PER_DROP = 2000
 
 export class SessionFileAllowlist {
   private readonly allowedPaths = new Set<string>()

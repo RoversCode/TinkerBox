@@ -8,16 +8,17 @@
     "postinstall": "node scripts/copy-pdfjs-assets.mjs && node scripts/ensure-electron-binary.mjs",
     "prepare:electron": "node scripts/ensure-electron-binary.mjs",
     "prepare:pdfjs": "node scripts/copy-pdfjs-assets.mjs",
+    "prepare:ffmpeg": "node scripts/prepare-ffmpeg.mjs",
     "dev": "npm run prepare:electron && npm run prepare:pdfjs && electron-vite dev",
     "build": "npm run prepare:pdfjs && electron-vite build",
     "preview": "npm run prepare:electron && npm run build && electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "package:mac": "npm run build && electron-builder --mac --arm64",
-    "package:mac:dir": "npm run build && electron-builder --mac --arm64 --dir",
-    "package:win": "npm run build && electron-builder --win --x64",
-    "package:win:dir": "npm run build && electron-builder --win --x64 --dir"
+    "package:mac": "node scripts/prepare-ffmpeg.mjs --platform=darwin --arch=arm64 && npm run build && electron-builder --mac --arm64",
+    "package:mac:dir": "node scripts/prepare-ffmpeg.mjs --platform=darwin --arch=arm64 && npm run build && electron-builder --mac --arm64 --dir",
+    "package:win": "node scripts/prepare-ffmpeg.mjs --platform=win32 --arch=x64 && npm run build && electron-builder --win --x64",
+    "package:win:dir": "node scripts/prepare-ffmpeg.mjs --platform=win32 --arch=x64 && npm run build && electron-builder --win --x64 --dir"
   },
   "dependencies": {
     "sharp": "^0.35.6",

@@ -48,6 +48,9 @@ const workbenchApi: WorkbenchAPI = {
   },
   probeImage: (filePath) =>
     ipcRenderer.invoke(IPC_CHANNELS.TOOL_PROBE, { toolId: 'image-process', filePath }),
+  probeAudio: (filePath) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TOOL_PROBE, { toolId: 'audio-process', filePath }),
+  prepareAudioPreview: (req) => ipcRenderer.invoke(IPC_CHANNELS.AUDIO_PREPARE_PREVIEW, req),
   pdfStartSession: (req) => ipcRenderer.invoke(IPC_CHANNELS.PDF_START_SESSION, req),
   pdfSavePage: (req) => ipcRenderer.invoke(IPC_CHANNELS.PDF_SAVE_PAGE, req),
   pdfFinishSession: (req) => ipcRenderer.invoke(IPC_CHANNELS.PDF_FINISH_SESSION, req)

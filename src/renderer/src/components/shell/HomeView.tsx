@@ -1,9 +1,13 @@
 import { useState } from 'react'
-import { ArrowRight, FolderOpen, Pin, PinOff, UploadCloud } from 'lucide-react'
+import { ArrowRight, FolderOpen, Pin, UploadCloud } from 'lucide-react'
 import type { DroppedFileInfo } from '@shared/core/task-types'
 import { matchToolsByExtensions } from '@shared/tools/index'
 import { useWorkbenchStore } from '@renderer/stores/workbench-store'
-import { formatTimeAgo } from '@renderer/utils/format'
+import {
+  formatTimeAgo,
+  getOpenFolderLabel,
+  getRevealFileLabel
+} from '@renderer/utils/format'
 import { ToolIcon } from './ToolIcon'
 
 interface MatchedToolBucket {
@@ -15,6 +19,7 @@ interface MatchedToolBucket {
 
 export function HomeView() {
   const tools = useWorkbenchStore((s) => s.tools)
+  const platform = useWorkbenchStore((s) => s.appInfo?.platform)
   const settings = useWorkbenchStore((s) => s.settings)
   const tasks = useWorkbenchStore((s) => s.tasks)
   const openTool = useWorkbenchStore((s) => s.openTool)
@@ -29,7 +34,7 @@ export function HomeView() {
     setAmbiguousBuckets(null)
 
     if (files.length === 0) {
-      setDropNotice('未检测到可处理的文件，请拖入图片或 PDF 文件。')
+      setDropNotice('未检测到可处理的文件，请拖入图片、PDF 或音频/加密音乐文件。')
       return
     }
 
@@ -115,7 +120,7 @@ export function HomeView() {
               拖入任意文件或文件夹，自动匹配工具打开
             </h2>
             <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
-              全部文件 100% 本地离线处理 · 支持直接拖入 PDF 或 PNG / JPG / WebP / AVIF 等图片
+              全部文件 100% 本地离线处理 · 支持图片、PDF 以及网易云 NCM / QQ QMC / 酷狗 / 酷我 / MP3 / FLAC 等音频
             </p>
           </div>
 
@@ -179,10 +184,12 @@ export function HomeView() {
                           e.stopPropagation()
                           void togglePinTool(tool.id)
                         }}
-                        title={pinned ? '取消置顶' : '置顶'}
-                        className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+                        title={pinned ? '已置顶（点击取消置顶）' : '置顶到侧边栏'}
+                        className={`rounded-lg p-1.5 transition hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800 dark:hover:text-indigo-400 ${
+                          pinned ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'
+                        }`}
                       >
-                        {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+                        <Pin className={`h-4 w-4 ${pinned ? 'fill-current' : ''}`} />
                       </button>
                     </div>
                     <h4 className="mt-3.5 text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -234,20 +241,28 @@ export function HomeView() {
                       {task.finishedAt ? ` · ${formatTimeAgo(task.finishedAt)}` : ''}
                     </p>
                   </div>
-                  {task.status === 'completed' && (task.outputPath || task.outputDir) && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void window.workbench.revealInFolder(
-                          task.outputPath ?? task.outputDir ?? ''
-                        )
-                      }
-                      className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-300"
-                    >
-                      <FolderOpen className="h-3.5 w-3.5" />
-                      <span>定位结果</span>
-                    </button>
-                  )}
+                  {task.status === 'completed' &&
+                    !task.artifact?.skipped &&
+                    (task.outputPath || task.outputDir) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (task.outputPath) {
+                            void window.workbench.revealInFolder(task.outputPath)
+                          } else if (task.outputDir) {
+                            void window.workbench.openPath(task.outputDir)
+                          }
+                        }}
+                        className="flex shrink-0 items-center gap-1 rounded-lg border border-emerald-300/80 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                      >
+                        <FolderOpen className="h-3.5 w-3.5" />
+                        <span>
+                          {task.outputPath
+                            ? getRevealFileLabel(platform)
+                            : getOpenFolderLabel(platform)}
+                        </span>
+                      </button>
+                    )}
                 </div>
               ))}
             </div>

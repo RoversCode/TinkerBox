@@ -15,9 +15,11 @@ jobs:
       matrix:
         include:
           - os: macos-latest
+            prepare_ffmpeg_cmd: node scripts/prepare-ffmpeg.mjs --platform=darwin --arch=arm64
             package_cmd: npm run package:mac
             artifact_name: tinkerbox-macos-arm64
           - os: windows-latest
+            prepare_ffmpeg_cmd: node scripts/prepare-ffmpeg.mjs --platform=win32 --arch=x64
             package_cmd: npm run package:win
             artifact_name: tinkerbox-windows-x64
 
@@ -39,6 +41,9 @@ jobs:
 
       - name: Run automated tests
         run: npm test
+
+      - name: Prepare bundled FFmpeg & FFprobe
+        run: ${{ matrix.prepare_ffmpeg_cmd }}
 
       - name: Package desktop app
         run: ${{ matrix.package_cmd }}

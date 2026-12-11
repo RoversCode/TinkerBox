@@ -12,6 +12,7 @@ export function Sidebar() {
   const tasks = useWorkbenchStore((s) => s.tasks)
   const activeView = useWorkbenchStore((s) => s.activeView)
   const activeToolId = useWorkbenchStore((s) => s.activeToolId)
+  const taskDrawerOpen = useWorkbenchStore((s) => s.taskDrawerOpen)
   const setActiveHome = useWorkbenchStore((s) => s.setActiveHome)
   const setActiveSettings = useWorkbenchStore((s) => s.setActiveSettings)
   const openTool = useWorkbenchStore((s) => s.openTool)
@@ -21,14 +22,16 @@ export function Sidebar() {
     (t) => t.status === 'running' || t.status === 'queued'
   ).length
 
+  const pinnedSet = new Set(settings.pinnedToolIds)
   const pinnedTools = settings.pinnedToolIds
     .map((id) => tools.find((t) => t.id === id))
     .filter((t): t is NonNullable<typeof t> => Boolean(t))
 
+  // Never duplicate pinned tools in category groups below (eliminates double highlight in sidebar)
   const groupedTools = CATEGORY_ORDER.map((category) => ({
     category,
     label: TOOL_CATEGORY_LABELS[category],
-    items: tools.filter((t) => t.category === category)
+    items: tools.filter((t) => t.category === category && !pinnedSet.has(t.id))
   })).filter((group) => group.items.length > 0)
 
   const isMac = appInfo?.platform === 'darwin'
@@ -130,8 +133,12 @@ export function Sidebar() {
       <div className="space-y-1 border-t border-slate-200/70 p-3 dark:border-slate-800/70">
         <button
           type="button"
-          onClick={() => setTaskDrawerOpen(true)}
-          className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800/70"
+          onClick={() => setTaskDrawerOpen(!taskDrawerOpen)}
+          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-sm font-medium transition ${
+            taskDrawerOpen
+              ? 'bg-indigo-600/15 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
+              : 'text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800/70'
+          }`}
         >
           <span className="flex items-center gap-2.5">
             <ListChecks className="h-4 w-4 shrink-0" />

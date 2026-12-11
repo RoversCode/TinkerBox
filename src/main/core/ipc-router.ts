@@ -19,6 +19,8 @@ import type { SessionFileAllowlist } from './file-allowlist'
 import { getStemWithoutExt, resolveAndEnsureOutputDir } from './output-resolver'
 import type { SettingsStore } from './settings-store'
 import type { TaskManager } from './task-manager'
+import { probeAudioFile } from '../tools/audio-process/probe'
+import { prepareAudioPreviewFile } from '../tools/audio-process/preview-cache'
 import { probeImageFile } from '../tools/image-process/engine'
 import { saveRenderedPdfPage } from '../tools/pdf-to-image/page-writer'
 
@@ -294,7 +296,40 @@ export function registerIpcHandlers(deps: IpcRouterDeps): void {
       return probeImageFile(payload.filePath)
     }
 
+    if (payload.toolId === 'audio-process') {
+      return probeAudioFile(payload.filePath, async (id) => {
+        const res = await dependencyManager.resolveBinary(id)
+        return res?.path ?? null
+      })
+    }
+
     throw new Error(`不支持的探测工具：${payload.toolId}`)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.AUDIO_PREPARE_PREVIEW, async (_event, rawPayload: unknown) => {
+    const payload = z
+      .object({
+        filePath: z.string().min(1),
+        ekey: z.string().optional()
+      })
+      .parse(rawPayload)
+
+    const allowed = await allowlist.isAllowed(payload.filePath)
+    if (!allowed) {
+      throw new Error('音频文件未在当前会话授权列表中')
+    }
+
+    return prepareAudioPreviewFile({
+      filePath: payload.filePath,
+      ekey: payload.ekey,
+      allowOutputPath: async (p) => {
+        await allowlist.allow(p)
+      },
+      resolveBinary: async (id) => {
+        const res = await dependencyManager.resolveBinary(id)
+        return res?.path ?? null
+      }
+    })
   })
 
   ipcMain.handle(IPC_CHANNELS.PDF_START_SESSION, async (_event, rawReq: unknown) => {
@@ -376,9 +411,19 @@ export function registerIpcHandlers(deps: IpcRouterDeps): void {
           : `完成：共导出 ${req.exportedCount} 页`
         : undefined
 
+    const allSkipped =
+      req.status === 'completed' && req.exportedCount === 0 && req.skippedCount > 0
+
     return taskManager.finishExternalTask(req.taskId, req.status, {
       outputDir: resolvedOutputDir,
-      outputPath: req.lastOutputPath ?? resolvedOutputDir,
+      artifact:
+        req.status === 'completed'
+          ? {
+              outputPath: '',
+              outputDir: resolvedOutputDir,
+              skipped: allSkipped
+            }
+          : undefined,
       message: summaryMsg,
       error: req.error
     })

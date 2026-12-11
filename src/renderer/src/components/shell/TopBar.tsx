@@ -1,4 +1,4 @@
-import { ListChecks, Loader2, Pin, PinOff, Search } from 'lucide-react'
+import { ListChecks, Loader2, Pin, Search } from 'lucide-react'
 import { useWorkbenchStore } from '@renderer/stores/workbench-store'
 
 export function TopBar() {
@@ -8,6 +8,7 @@ export function TopBar() {
   const tasks = useWorkbenchStore((s) => s.tasks)
   const activeView = useWorkbenchStore((s) => s.activeView)
   const activeToolId = useWorkbenchStore((s) => s.activeToolId)
+  const taskDrawerOpen = useWorkbenchStore((s) => s.taskDrawerOpen)
   const setCommandPaletteOpen = useWorkbenchStore((s) => s.setCommandPaletteOpen)
   const setTaskDrawerOpen = useWorkbenchStore((s) => s.setTaskDrawerOpen)
   const togglePinTool = useWorkbenchStore((s) => s.togglePinTool)
@@ -35,10 +36,14 @@ export function TopBar() {
           <button
             type="button"
             onClick={() => void togglePinTool(activeTool.id)}
-            title={isPinned ? '取消置顶' : '置顶到侧边栏'}
-            className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+            title={isPinned ? '已置顶（点击取消置顶）' : '置顶到侧边栏'}
+            className={`rounded-md p-1 transition ${
+              isPinned
+                ? 'text-indigo-500 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/50'
+                : 'text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800 dark:hover:text-indigo-400'
+            }`}
           >
-            {isPinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+            <Pin className={`h-3.5 w-3.5 ${isPinned ? 'fill-current' : ''}`} />
           </button>
         )}
       </div>
@@ -58,11 +63,13 @@ export function TopBar() {
 
         <button
           type="button"
-          onClick={() => setTaskDrawerOpen(true)}
+          onClick={() => setTaskDrawerOpen(!taskDrawerOpen)}
           className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-            runningCount > 0
-              ? 'border-indigo-500/40 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300'
-              : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-700'
+            taskDrawerOpen
+              ? 'border-indigo-500 bg-indigo-600 text-white shadow-xs'
+              : runningCount > 0
+                ? 'border-indigo-500/40 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300'
+                : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-700'
           }`}
         >
           {runningCount > 0 ? (

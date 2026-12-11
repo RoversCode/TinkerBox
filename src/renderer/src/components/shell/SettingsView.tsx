@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, FolderOpen, RefreshCw, XCircle } from 'lucide-react'
 import type { ConflictPolicy, OutputLocationMode } from '@shared/core/task-types'
 import type { ThemeMode } from '@shared/core/settings'
@@ -22,6 +22,19 @@ export function SettingsView() {
 
   const [checkingDeps, setCheckingDeps] = useState(false)
   const [overrideDrafts, setOverrideDrafts] = useState<Record<string, string>>({})
+  const [expandedDepIds, setExpandedDepIds] = useState<Record<string, boolean>>({})
+  const [savingDepId, setSavingDepId] = useState<string | null>(null)
+  const [savedDepId, setSavedDepId] = useState<string | null>(null)
+  const savedTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+
+  useEffect(() => {
+    return () => {
+      for (const timer of Object.values(savedTimersRef.current)) {
+        clearTimeout(timer)
+      }
+      savedTimersRef.current = {}
+    }
+  }, [])
 
   const handleRefreshDeps = async () => {
     setCheckingDeps(true)
@@ -42,9 +55,43 @@ export function SettingsView() {
     }
   }
 
-  const handleSaveOverride = async (id: DependencyId) => {
-    const val = overrideDrafts[id] ?? settings.binaryOverrides[id] ?? ''
-    await setDependencyOverride(id, val)
+  const clearOverrideDraft = (id: DependencyId) => {
+    setOverrideDrafts((prev) => {
+      if (!(id in prev)) return prev
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
+  }
+
+  const handleSaveOverride = async (id: DependencyId, explicitVal?: string) => {
+    const val = explicitVal ?? overrideDrafts[id] ?? settings.binaryOverrides[id] ?? ''
+    setSavingDepId(id)
+    try {
+      await setDependencyOverride(id, val)
+      clearOverrideDraft(id)
+      if (savedTimersRef.current[id]) {
+        clearTimeout(savedTimersRef.current[id])
+      }
+      setSavedDepId(id)
+      savedTimersRef.current[id] = setTimeout(() => {
+        delete savedTimersRef.current[id]
+        setSavedDepId((cur) => (cur === id ? null : cur))
+      }, 2200)
+    } finally {
+      setSavingDepId((cur) => (cur === id ? null : cur))
+    }
+  }
+
+  const handlePickBinary = async (id: DependencyId) => {
+    const picked = await window.workbench.openFilesDialog({
+      title: `选择 ${id} 可执行文件`,
+      multiple: false
+    })
+    if (picked[0]?.path) {
+      setOverrideDrafts((prev) => ({ ...prev, [id]: picked[0].path }))
+      await handleSaveOverride(id, picked[0].path)
+    }
   }
 
   return (
@@ -179,25 +226,30 @@ export function SettingsView() {
                 <option value="overwrite">覆盖同名文件</option>
               </select>
             </div>
+            {settings.defaultConflictPolicy === 'overwrite' && (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+                注意：开启覆盖模式后，目标目录中的同名旧文件将被直接替换且不可恢复。
+              </p>
+            )}
           </div>
         </section>
 
         {/* Environment & External Binary Diagnostics */}
         <section className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/60">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                本机外部依赖探测（预留扩展能力）
+                音视频引擎依赖探测（FFmpeg / FFprobe）
               </h2>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                当前的「图片处理」与「PDF 转图片」均零外部依赖开箱即用；此处供后续扩展音视频等命令行工具复用。
+                「图片处理」「PDF 转图片」与「音频无损解锁直出」均零外部依赖开箱即用；音频格式转码与采样率/码率调节由 FFmpeg 驱动（正式安装包已内置静态编译版并以独立子进程调用，也可在此手动覆写路径）。
               </p>
             </div>
             <button
               type="button"
               onClick={() => void handleRefreshDeps()}
               disabled={checkingDeps}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300"
+              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${checkingDeps ? 'animate-spin' : ''}`} />
               <span>重新探测</span>
@@ -206,13 +258,16 @@ export function SettingsView() {
 
           <div className="mt-4 space-y-3">
             {dependencies.map((dep) => {
-              const draft = overrideDrafts[dep.id] ?? settings.binaryOverrides[dep.id] ?? ''
+              const savedVal = settings.binaryOverrides[dep.id] ?? ''
+              const draft = overrideDrafts[dep.id] ?? savedVal
+              const showOverrideEditor =
+                !dep.available || Boolean(savedVal.trim()) || Boolean(expandedDepIds[dep.id])
               return (
                 <div
                   key={dep.id}
                   className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50"
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       {dep.available ? (
                         <CheckCircle2 className="h-4 w-4 text-emerald-500" />
@@ -228,9 +283,25 @@ export function SettingsView() {
                         </span>
                       )}
                     </div>
-                    <span className="text-xs text-slate-500">
-                      {dep.available ? '已就绪' : '未检测到'}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-slate-500">
+                        {dep.available ? '已就绪' : '未检测到'}
+                      </span>
+                      {dep.available && !savedVal.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (showOverrideEditor) {
+                              clearOverrideDraft(dep.id)
+                            }
+                            setExpandedDepIds((prev) => ({ ...prev, [dep.id]: !prev[dep.id] }))
+                          }}
+                          className="rounded-md px-2 py-0.5 text-[11px] font-medium text-indigo-600 transition hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/50"
+                        >
+                          {showOverrideEditor ? '收起' : '自定义路径'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <p className="mt-1 truncate font-mono text-xs text-slate-500 dark:text-slate-400">
                     {dep.path ?? dep.error ?? '未配置'}
@@ -239,23 +310,38 @@ export function SettingsView() {
                     <p className="mt-0.5 truncate text-[11px] text-slate-400">{dep.version}</p>
                   )}
 
-                  <div className="mt-2.5 flex items-center gap-2">
-                    <input
-                      value={draft}
-                      onChange={(e) =>
-                        setOverrideDrafts((prev) => ({ ...prev, [dep.id]: e.target.value }))
-                      }
-                      placeholder={`可选：手动指定 ${dep.id} 绝对路径（留空则自动探测）`}
-                      className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-700 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleSaveOverride(dep.id)}
-                      className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-600 dark:bg-slate-700 dark:hover:bg-indigo-600"
-                    >
-                      保存
-                    </button>
-                  </div>
+                  {showOverrideEditor && (
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <input
+                        value={draft}
+                        onChange={(e) =>
+                          setOverrideDrafts((prev) => ({ ...prev, [dep.id]: e.target.value }))
+                        }
+                        placeholder={`留空则自动探测，或点击右侧浏览选择 ${dep.id}`}
+                        className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-700 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handlePickBinary(dep.id)}
+                        className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        <FolderOpen className="h-3.5 w-3.5" />
+                        <span>浏览</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingDepId === dep.id}
+                        onClick={() => void handleSaveOverride(dep.id)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-medium text-white transition disabled:opacity-50 ${
+                          savedDepId === dep.id
+                            ? 'bg-emerald-600'
+                            : 'bg-slate-800 hover:bg-indigo-600 dark:bg-slate-700 dark:hover:bg-indigo-600'
+                        }`}
+                      >
+                        {savedDepId === dep.id ? '已保存 ✓' : '保存'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )
             })}

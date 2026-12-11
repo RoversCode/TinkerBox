@@ -12,6 +12,9 @@
    - 100% 离线渲染（内置 `pdfjs-dist` Adobe CMap / 标准字体 / WASM 解码器，无需安装 Poppler）
    - 首页缩略图与总页数解析、支持输入打开密码解锁受保护 PDF
    - 支持自定义页码范围（如 `1-3, 5, 8-12`）、72 / 150 / 300 或自定义 DPI（并写入真实图像 DPI 元数据）、PNG / JPG / WebP 输出、自动建同名子文件夹
+3. **音频解锁与转码 (`audio-process`)**
+   - 主进程纯 TypeScript 离线流式解密（零外部依赖无损直出）：支持网易云（`.ncm` / `.uc` / `.uc!`）、QQ / Moo 音乐（`.qmc0/.qmc2/.qmc3/.qmcflac/.qmcogg/.tkm/.tm*/.bkc*` 及内嵌 EKey 的 `.mflac/.mgg/.mmp4`）、酷我（`.kwm`）、酷狗（`.kgm/.kgma/.vpr` v3）、虾米（`.xm`）、喜马拉雅（`.x2m/.x3m`）；对新版外置密钥文件精准识别并支持手动导入 JSON/CSV 外部 EKey 映射表
+   - 通用音频编解码器（FFmpeg 驱动）：支持任意音频及加密音乐一步转码为 MP3 / FLAC / M4A(AAC) / WAV / Opus / OGG / ALAC / AIFF，自由选择采样率（8k–192k，含编码器安全钳制）、码率（CBR / VBR）、位深（16/24/32f）、声道、EBU R128 响度归一化、标签命名规则与同步复制 `.lrc` 歌词，内置原曲/产物同进度 A/B 对比试听条
 
 ## 核心工作台能力
 

@@ -42,3 +42,30 @@ export function basenameOf(filePath: string): string {
   const parts = filePath.split(/[\\/]/)
   return parts[parts.length - 1] || filePath
 }
+
+export function formatDuration(seconds?: number): string {
+  if (seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return '--:--'
+  const total = Math.round(seconds)
+  const hours = Math.floor(total / 3600)
+  const mins = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+  if (hours > 0) {
+    return `${hours}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
+
+export function formatSampleRate(hz?: number): string {
+  if (!hz || !Number.isFinite(hz)) return ''
+  if (hz >= 1000) {
+    const khz = hz / 1000
+    return `${Number.isInteger(khz) ? khz : khz.toFixed(1)} kHz`
+  }
+  return `${hz} Hz`
+}
+
+export {
+  formatShortDirLabel,
+  getOpenFolderLabel,
+  getRevealFileLabel
+} from '@shared/core/platform-labels'

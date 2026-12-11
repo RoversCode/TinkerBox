@@ -7,6 +7,11 @@ import type {
   TaskRecord
 } from './task-types'
 import type { DependencyId, ToolManifestDTO } from './tool-manifest'
+import type {
+  AudioPreparePreviewRequest,
+  AudioPreparePreviewResponse,
+  AudioProbeResult
+} from '../tools/audio-process/manifest'
 import type { ImageProbeResult } from '../tools/image-process/manifest'
 import type { PdfImageFormat, PdfOutputOrg } from '../tools/pdf-to-image/manifest'
 
@@ -28,6 +33,7 @@ export const IPC_CHANNELS = {
   TASKS_CLEAR_FINISHED: 'workbench:tasks:clear-finished',
   TASKS_UPDATED: 'workbench:tasks:updated',
   TOOL_PROBE: 'workbench:tool:probe',
+  AUDIO_PREPARE_PREVIEW: 'workbench:audio:prepare-preview',
   PDF_START_SESSION: 'workbench:pdf:start-session',
   PDF_SAVE_PAGE: 'workbench:pdf:save-page',
   PDF_FINISH_SESSION: 'workbench:pdf:finish-session'
@@ -111,6 +117,8 @@ export interface WorkbenchAPI {
   clearFinishedTasks: () => Promise<TaskRecord[]>
   onTasksUpdated: (listener: (tasks: TaskRecord[]) => void) => () => void
   probeImage: (filePath: string) => Promise<ImageProbeResult>
+  probeAudio: (filePath: string) => Promise<AudioProbeResult>
+  prepareAudioPreview: (req: AudioPreparePreviewRequest) => Promise<AudioPreparePreviewResponse>
   pdfStartSession: (req: PdfStartSessionRequest) => Promise<PdfStartSessionResponse>
   pdfSavePage: (req: PdfSavePageRequest) => Promise<PdfSavePageResponse>
   pdfFinishSession: (req: PdfFinishSessionRequest) => Promise<TaskRecord | null>

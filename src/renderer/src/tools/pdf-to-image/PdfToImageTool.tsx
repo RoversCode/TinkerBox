@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   FileImage,
   FolderOpen,
   Loader2,
@@ -9,7 +11,6 @@ import {
   Play,
   Plus,
   StopCircle,
-  Trash2,
   X
 } from 'lucide-react'
 import type { DroppedFileInfo, TaskRecord } from '@shared/core/task-types'
@@ -21,10 +22,13 @@ import {
   type PdfToImageOptions
 } from '@shared/tools/pdf-to-image/manifest'
 import { parsePageRange } from '@shared/tools/pdf-to-image/page-range'
+import { ConfirmClearButton } from '@renderer/components/workbench/ConfirmClearButton'
 import { FileDropZone } from '@renderer/components/workbench/FileDropZone'
 import { OutputStrategyBar } from '@renderer/components/workbench/OutputStrategyBar'
+import { UndoClearBanner } from '@renderer/components/workbench/UndoClearBanner'
+import { WorkbenchActionFooter } from '@renderer/components/workbench/WorkbenchActionFooter'
 import { useWorkbenchStore } from '@renderer/stores/workbench-store'
-import { formatBytes } from '@renderer/utils/format'
+import { formatBytes, getOpenFolderLabel } from '@renderer/utils/format'
 import {
   PdfPasswordRequiredError,
   exportPdfToImages,
@@ -69,9 +73,17 @@ function formatPhysicalMm(widthPt: number, heightPt: number): string {
   return `${mmW} × ${mmH} mm`
 }
 
+const DPI_PRESETS = [72, 150, 300] as const
+
 export function PdfToImageTool() {
   const settings = useWorkbenchStore((s) => s.settings)
   const tasks = useWorkbenchStore((s) => s.tasks)
+  const platform = useWorkbenchStore((s) => s.appInfo?.platform)
+  const commandPaletteOpen = useWorkbenchStore((s) => s.commandPaletteOpen)
+  const taskDrawerOpen = useWorkbenchStore((s) => s.taskDrawerOpen)
+  const isActiveTool = useWorkbenchStore(
+    (s) => s.activeView === 'tool' && s.activeToolId === 'pdf-to-image'
+  )
   const pendingCount = useWorkbenchStore(
     (s) => s.pendingToolFiles['pdf-to-image']?.length ?? 0
   )
@@ -88,10 +100,39 @@ export function PdfToImageTool() {
   )
 
   const [items, setItems] = useState<PdfQueueItem[]>([])
+  const itemsRef = useRef<PdfQueueItem[]>([])
+  itemsRef.current = items
   const [exporting, setExporting] = useState(false)
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
   const [bannerError, setBannerError] = useState<string | null>(null)
+  const [customDpiOpen, setCustomDpiOpen] = useState(
+    () => !(DPI_PRESETS as readonly number[]).includes(options.dpi)
+  )
+  const [dpiDraft, setDpiDraft] = useState(() => String(options.dpi))
+  const [moreSettingsOpen, setMoreSettingsOpen] = useState(false)
+  const [clearedSnapshot, setClearedSnapshot] = useState<PdfQueueItem[] | null>(null)
+  const clearUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const exportAbortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    setDpiDraft(String(options.dpi))
+  }, [options.dpi])
+
+  const openFolderLabel = getOpenFolderLabel(platform)
+
+  const dismissUndoBanner = useCallback(() => {
+    if (clearUndoTimerRef.current) {
+      clearTimeout(clearUndoTimerRef.current)
+      clearUndoTimerRef.current = null
+    }
+    setClearedSnapshot(null)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (clearUndoTimerRef.current) clearTimeout(clearUndoTimerRef.current)
+    }
+  }, [])
 
   const updateOptions = useCallback(
     (patch: Partial<PdfToImageOptions>) => {
@@ -160,34 +201,38 @@ export function PdfToImageTool() {
     (files: DroppedFileInfo[]) => {
       if (files.length === 0) return
       setBannerError(null)
-      const newlyAdded: PdfQueueItem[] = []
 
+      const currentItems = itemsRef.current
+      const existingPaths = new Set(currentItems.map((i) => i.path))
+      const newlyAdded: PdfQueueItem[] = []
+      for (const file of files) {
+        if (existingPaths.has(file.path)) continue
+        existingPaths.add(file.path)
+        newlyAdded.push({
+          id: `${file.path}::${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          path: file.path,
+          name: file.name,
+          size: file.size,
+          inspectStatus: 'loading',
+          password: '',
+          passwordDraft: ''
+        })
+      }
+
+      if (newlyAdded.length === 0) return
+
+      dismissUndoBanner()
       setItems((prev) => {
-        const existingPaths = new Set(prev.map((i) => i.path))
-        const next = [...prev]
-        for (const file of files) {
-          if (existingPaths.has(file.path)) continue
-          existingPaths.add(file.path)
-          const entry: PdfQueueItem = {
-            id: `${file.path}::${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            path: file.path,
-            name: file.name,
-            size: file.size,
-            inspectStatus: 'loading',
-            password: '',
-            passwordDraft: ''
-          }
-          newlyAdded.push(entry)
-          next.push(entry)
-        }
-        return next
+        const seen = new Set(prev.map((i) => i.path))
+        const deduped = newlyAdded.filter((n) => !seen.has(n.path))
+        return deduped.length > 0 ? [...prev, ...deduped] : prev
       })
 
       for (const item of newlyAdded) {
         void runInspect(item.id, item.path)
       }
     },
-    [runInspect]
+    [runInspect, dismissUndoBanner]
   )
 
   useEffect(() => {
@@ -205,6 +250,71 @@ export function PdfToImageTool() {
   }, [tasks])
 
   const readyItems = items.filter((i) => i.inspectStatus === 'ready' && i.inspect)
+  const hasUnlockedPassword = items.some((i) => i.password.length > 0)
+  const completedSummary = useMemo(() => {
+    let count = 0
+    let latestDir = ''
+    let latestTime = -1
+    for (const item of items) {
+      const t = item.lastTaskId ? taskMap.get(item.lastTaskId) : undefined
+      const dir = t?.outputDir ?? item.lastOutputDir
+      if (t?.status === 'completed' && !t.artifact?.skipped && dir) {
+        count += 1
+        const ts = t.finishedAt ?? t.createdAt ?? 0
+        if (ts >= latestTime) {
+          latestTime = ts
+          latestDir = dir
+        }
+      }
+    }
+    return count > 0 && latestDir
+      ? {
+          count,
+          revealPath: latestDir,
+          openAsFolder: true,
+          label: count === 1 ? 'PDF 导出已完成' : `已完成 ${count} 份 PDF`
+        }
+      : null
+  }, [items, taskMap])
+
+  const allPdfCompleted =
+    readyItems.length > 0 &&
+    !exporting &&
+    completedSummary !== null &&
+    completedSummary.count === readyItems.length
+
+  const moreSettingsBadges = useMemo(() => {
+    const badges: Array<{ label: string; warn?: boolean }> = []
+    if (options.outputOrg === 'flat') badges.push({ label: '平铺输出' })
+    if (options.conflictPolicy === 'overwrite') badges.push({ label: '重名覆盖', warn: true })
+    if (options.conflictPolicy === 'skip') badges.push({ label: '跳过重名' })
+    return badges
+  }, [options.outputOrg, options.conflictPolicy])
+
+  const handleClearQueue = () => {
+    if (items.length === 0) return
+    const snapshot = [...items]
+    setItems([])
+    setBannerError(null)
+    setClearedSnapshot(snapshot)
+    if (clearUndoTimerRef.current) clearTimeout(clearUndoTimerRef.current)
+    clearUndoTimerRef.current = setTimeout(() => {
+      setClearedSnapshot(null)
+      clearUndoTimerRef.current = null
+    }, 6000)
+  }
+
+  const handleUndoClear = () => {
+    if (!clearedSnapshot) return
+    const restored = clearedSnapshot
+    setItems(restored)
+    dismissUndoBanner()
+    for (const item of restored) {
+      if (item.inspectStatus === 'loading') {
+        void runInspect(item.id, item.path, item.password || undefined)
+      }
+    }
+  }
 
   const rangeValidationError = useMemo(() => {
     if (options.pageRangeMode !== 'custom' || readyItems.length === 0) return null
@@ -286,6 +396,48 @@ export function PdfToImageTool() {
     addFiles(picked)
   }
 
+  const startExportRef = useRef(handleStartExport)
+  startExportRef.current = handleStartExport
+
+  useEffect(() => {
+    if (!isActiveTool) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key === 'Enter' &&
+        !commandPaletteOpen &&
+        !taskDrawerOpen &&
+        !exporting &&
+        readyItems.length > 0 &&
+        !rangeValidationError
+      ) {
+        e.preventDefault()
+        void startExportRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [
+    isActiveTool,
+    commandPaletteOpen,
+    taskDrawerOpen,
+    exporting,
+    readyItems.length,
+    rangeValidationError
+  ])
+
+  const commitDpiDraft = () => {
+    const raw = dpiDraft.trim()
+    const val = Number(raw)
+    if (raw !== '' && Number.isFinite(val)) {
+      const clamped = Math.max(36, Math.min(600, Math.round(val)))
+      updateOptions({ dpi: clamped })
+      setDpiDraft(String(clamped))
+    } else {
+      setDpiDraft(String(options.dpi))
+    }
+  }
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* Sub-header */}
@@ -305,16 +457,12 @@ export function PdfToImageTool() {
             <Plus className="h-3.5 w-3.5" />
             <span>添加 PDF</span>
           </button>
-          {items.length > 0 && !exporting && (
-            <button
-              type="button"
-              onClick={() => setItems([])}
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>清空 ({items.length})</span>
-            </button>
-          )}
+          <ConfirmClearButton
+            count={items.length}
+            requireConfirm={items.length >= 2 || hasUnlockedPassword}
+            disabled={exporting}
+            onConfirm={handleClearQueue}
+          />
         </div>
       </div>
 
@@ -322,6 +470,14 @@ export function PdfToImageTool() {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Left PDF queue */}
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden p-5">
+          {clearedSnapshot && (
+            <UndoClearBanner
+              message={`已清空 ${clearedSnapshot.length} 份 PDF`}
+              onUndo={handleUndoClear}
+              onDismiss={dismissUndoBanner}
+            />
+          )}
+
           {bannerError && (
             <div className="mb-3 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
               <AlertCircle className="h-4 w-4 shrink-0" />
@@ -410,26 +566,38 @@ export function PdfToImageTool() {
                                         将导出 {expectedPages.pages.length} 页
                                       </span>
                                     )}
+                                    {!task && (
+                                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                        待导出
+                                      </span>
+                                    )}
                                   </>
                                 )}
                               </div>
                             </div>
 
                             <div className="flex shrink-0 items-center gap-1.5">
-                              {task?.status === 'completed' && (task.outputDir || item.lastOutputDir) && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void window.workbench.openPath(
-                                      task.outputDir ?? item.lastOutputDir ?? ''
-                                    )
-                                  }
-                                  className="flex items-center gap-1 rounded-lg border border-emerald-300/80 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-                                >
-                                  <FolderOpen className="h-3.5 w-3.5" />
-                                  <span>打开文件夹</span>
-                                </button>
-                              )}
+                              {task?.status === 'completed' &&
+                                !task.artifact?.skipped &&
+                                (task.outputDir || item.lastOutputDir) && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void window.workbench.openPath(
+                                          task.outputDir ?? item.lastOutputDir ?? ''
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-300/80 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                                    >
+                                      <FolderOpen className="h-3.5 w-3.5" />
+                                      <span>{openFolderLabel}</span>
+                                    </button>
+                                    {!exporting && (
+                                      <span className="h-4 w-px bg-slate-200 dark:bg-slate-800" />
+                                    )}
+                                  </>
+                                )}
 
                               {!exporting && (
                                 <button
@@ -497,7 +665,9 @@ export function PdfToImageTool() {
                                 <span
                                   className={`flex items-center gap-1.5 font-medium ${
                                     task.status === 'completed'
-                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      ? task.artifact?.skipped
+                                        ? 'text-amber-600 dark:text-amber-400'
+                                        : 'text-emerald-600 dark:text-emerald-400'
                                       : task.status === 'failed'
                                         ? 'text-rose-500'
                                         : task.status === 'cancelled'
@@ -508,7 +678,7 @@ export function PdfToImageTool() {
                                   {task.status === 'running' && (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                   )}
-                                  {task.status === 'completed' && (
+                                  {task.status === 'completed' && !task.artifact?.skipped && (
                                     <CheckCircle2 className="h-3.5 w-3.5" />
                                   )}
                                   <span>{task.error ?? task.progress.message ?? task.status}</span>
@@ -585,7 +755,7 @@ export function PdfToImageTool() {
                 </div>
               )}
 
-              {/* DPI presets */}
+              {/* DPI presets — numeric input only shown when Custom DPI is active */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-slate-500 dark:text-slate-400">清晰度（DPI）</span>
@@ -593,7 +763,7 @@ export function PdfToImageTool() {
                     {options.dpi} DPI
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-4 gap-1.5">
                   {(
                     [
                       [72, '72 网页'],
@@ -604,9 +774,12 @@ export function PdfToImageTool() {
                     <button
                       key={dpi}
                       type="button"
-                      onClick={() => updateOptions({ dpi })}
-                      className={`rounded-lg border py-1.5 text-xs font-medium transition ${
-                        options.dpi === dpi
+                      onClick={() => {
+                        setCustomDpiOpen(false)
+                        updateOptions({ dpi })
+                      }}
+                      className={`rounded-lg border py-1.5 text-[11px] font-medium transition ${
+                        !customDpiOpen && options.dpi === dpi
                           ? 'border-indigo-500 bg-indigo-600 text-white'
                           : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300'
                       }`}
@@ -614,18 +787,42 @@ export function PdfToImageTool() {
                       {label}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => setCustomDpiOpen(true)}
+                    className={`rounded-lg border py-1.5 text-[11px] font-medium transition ${
+                      customDpiOpen
+                        ? 'border-indigo-500 bg-indigo-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300'
+                    }`}
+                  >
+                    自定义
+                  </button>
                 </div>
-                <input
-                  type="number"
-                  min={36}
-                  max={600}
-                  value={options.dpi}
-                  onChange={(e) => {
-                    const val = Math.max(36, Math.min(600, Number(e.target.value) || 150))
-                    updateOptions({ dpi: val })
-                  }}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs text-slate-800 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-                />
+                {customDpiOpen && (
+                  <input
+                    type="number"
+                    min={36}
+                    max={600}
+                    value={dpiDraft}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      setDpiDraft(raw)
+                      const val = Number(raw)
+                      if (raw.trim() !== '' && Number.isInteger(val) && val >= 36 && val <= 600) {
+                        updateOptions({ dpi: val })
+                      }
+                    }}
+                    onBlur={commitDpiDraft}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        commitDpiDraft()
+                      }
+                    }}
+                    placeholder="36 - 600 DPI"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs text-slate-800 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                  />
+                )}
               </div>
 
               {/* Page range */}
@@ -672,34 +869,82 @@ export function PdfToImageTool() {
                   </div>
                 )}
               </div>
-
-              {/* Output folder org */}
-              <label className="block space-y-1 border-t border-slate-200/70 pt-3 dark:border-slate-800">
-                <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                  文件组织方式
-                </span>
-                <select
-                  value={options.outputOrg}
-                  onChange={(e) =>
-                    updateOptions({ outputOrg: e.target.value as PdfOutputOrg })
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-                >
-                  <option value="subfolder">每份 PDF 自动建同名子文件夹（推荐）</option>
-                  <option value="flat">直接平铺输出到目标目录</option>
-                </select>
-              </label>
             </div>
 
-            <OutputStrategyBar
-              outputMode={options.outputMode}
-              customOutputDir={options.customOutputDir}
-              conflictPolicy={options.conflictPolicy}
-              onChange={(patch) => updateOptions(patch)}
-            />
+            {/* Progressive disclosure: output folder org & conflict policy */}
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/60">
+              <button
+                type="button"
+                onClick={() => setMoreSettingsOpen((o) => !o)}
+                className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left"
+              >
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    更多设置
+                  </span>
+                  {moreSettingsBadges.length === 0 ? (
+                    <span className="text-[11px] text-slate-400">目录结构 · 重名处理</span>
+                  ) : (
+                    moreSettingsBadges.map((badge) => (
+                      <span
+                        key={badge.label}
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
+                          badge.warn
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-300'
+                        }`}
+                      >
+                        {badge.label}
+                      </span>
+                    ))
+                  )}
+                </div>
+                {moreSettingsOpen ? (
+                  <ChevronUp className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                )}
+              </button>
+
+              {moreSettingsOpen && (
+                <div className="space-y-3 border-t border-slate-200/70 px-3.5 py-3 dark:border-slate-800">
+                  <label className="block space-y-1">
+                    <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                      文件组织方式
+                    </span>
+                    <select
+                      value={options.outputOrg}
+                      onChange={(e) =>
+                        updateOptions({ outputOrg: e.target.value as PdfOutputOrg })
+                      }
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                    >
+                      <option value="subfolder">每份 PDF 自动建同名子文件夹（推荐）</option>
+                      <option value="flat">直接平铺输出到目标目录</option>
+                    </select>
+                  </label>
+
+                  <div className="border-t border-slate-200/70 pt-2.5 dark:border-slate-800">
+                    <OutputStrategyBar
+                      hideLocation
+                      embedded
+                      outputMode={options.outputMode}
+                      customOutputDir={options.customOutputDir}
+                      conflictPolicy={options.conflictPolicy}
+                      onChange={(patch) => updateOptions(patch)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="border-t border-slate-200/80 p-4 dark:border-slate-800/80">
+          <WorkbenchActionFooter
+            outputMode={options.outputMode}
+            customOutputDir={options.customOutputDir}
+            onOutputChange={(patch) => updateOptions(patch)}
+            completedSummary={completedSummary}
+          >
             {exporting ? (
               <button
                 type="button"
@@ -720,10 +965,20 @@ export function PdfToImageTool() {
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Play className="h-4 w-4" />
-                <span>开始导出图片 ({readyItems.length})</span>
+                <span>
+                  {readyItems.length === 0
+                    ? '请先添加 PDF 文件'
+                    : readyItems.length === 1
+                      ? allPdfCompleted
+                        ? '重新导出图片'
+                        : '开始导出图片'
+                      : allPdfCompleted
+                        ? `重新批量导出 (${readyItems.length} 份)`
+                        : `开始批量导出 (${readyItems.length} 份)`}
+                </span>
               </button>
             )}
-          </div>
+          </WorkbenchActionFooter>
         </aside>
       </div>
     </div>

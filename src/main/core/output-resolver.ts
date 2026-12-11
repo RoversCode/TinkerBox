@@ -205,7 +205,7 @@ export function getStemWithoutExt(filePath: string): string {
   return ext ? name.slice(0, -ext.length) : name
 }
 
-async function renameWithWinRetry(tempPath: string, targetPath: string): Promise<void> {
+export async function renameWithWinRetry(tempPath: string, targetPath: string): Promise<void> {
   const retryableWinCodes = new Set(['EPERM', 'EEXIST', 'EACCES', 'EBUSY'])
   const delays = [40, 80, 150]
 
