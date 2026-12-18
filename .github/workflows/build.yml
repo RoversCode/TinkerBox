@@ -6,6 +6,13 @@ on:
       - "v*"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   verify-and-package:
     name: Build (${{ matrix.os }})
@@ -25,13 +32,29 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
+
+      - name: Verify tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const { version } = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            if (`v${version}` !== process.env.TAG) {
+              console.error(`Tag ${process.env.TAG} does not match package.json version v${version}`);
+              process.exit(1);
+            }
+            console.log(`Verified tag ${process.env.TAG} matches package.json version.`);
+          '
 
       - name: Install dependencies
         run: npm ci
@@ -48,10 +71,10 @@ jobs:
       - name: Package desktop app
         run: ${{ matrix.package_cmd }}
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact_name }}
           path: |
@@ -59,3 +82,104 @@ jobs:
             dist/*.zip
             dist/*.exe
           if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: verify-and-package
+    if: success() && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download platform artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: tinkerbox-*
+          path: raw-assets
+          merge-multiple: true
+
+      - name: Collect assets and generate SHA256SUMS
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+
+          # Flatten downloaded artifacts and enforce GitHub Release safe asset names (no spaces)
+          while IFS= read -r -d '' file; do
+            base="$(basename "$file")"
+            if [[ ! "$base" =~ ^[0-9A-Za-z._-]+$ ]]; then
+              echo "Unsafe release asset filename (must match ^[0-9A-Za-z._-]+$): $base" >&2
+              exit 1
+            fi
+            if [[ -e "release-assets/$base" ]]; then
+              echo "Duplicate release asset filename detected: $base" >&2
+              exit 1
+            fi
+            cp -p "$file" "release-assets/$base"
+          done < <(find raw-assets -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' \) -print0)
+
+          shopt -s nullglob
+          dmg_files=(release-assets/*.dmg)
+          zip_files=(release-assets/*.zip)
+          exe_files=(release-assets/*.exe)
+
+          if (( ${#dmg_files[@]} != 1 || ${#zip_files[@]} != 1 || ${#exe_files[@]} != 2 )); then
+            echo "Unexpected platform artifact counts (expected 1 dmg, 1 zip, 2 exe):" >&2
+            ls -la release-assets >&2
+            exit 1
+          fi
+
+          (
+            cd release-assets
+            LC_ALL=C sha256sum *.dmg *.zip *.exe > SHA256SUMS.txt
+          )
+          ls -lh release-assets
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          assets=(release-assets/*)
+          if (( ${#assets[@]} == 0 )); then
+            echo "No release assets found to upload." >&2
+            exit 1
+          fi
+
+          is_prerelease=false
+          if [[ "${TAG%%+*}" == *-* ]]; then
+            is_prerelease=true
+          fi
+
+          if view_out="$(gh release view "$TAG" --repo "$REPO" --json isDraft -q .isDraft 2>&1)"; then
+            echo "Release $TAG already exists (isDraft=$view_out); updating assets with --clobber..."
+            gh release upload "$TAG" "${assets[@]}" --repo "$REPO" --clobber
+            if [[ "$view_out" == "true" ]]; then
+              edit_args=(release edit "$TAG" --repo "$REPO" --verify-tag --draft=false)
+              if [[ "$is_prerelease" == "true" ]]; then
+                edit_args+=(--prerelease)
+              fi
+              gh "${edit_args[@]}"
+            fi
+          elif [[ "${view_out,,}" == *"release not found"* || "$view_out" == *"HTTP 404"* ]]; then
+            create_args=(
+              release create "$TAG" "${assets[@]}"
+              --repo "$REPO"
+              --verify-tag
+              --title "TinkerBox $TAG"
+              --generate-notes
+            )
+            if [[ "$is_prerelease" == "true" ]]; then
+              create_args+=(--prerelease)
+            fi
+            gh "${create_args[@]}"
+          else
+            echo "Failed to inspect existing release $TAG: $view_out" >&2
+            exit 1
+          fi
