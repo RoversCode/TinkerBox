@@ -13,6 +13,8 @@ import type {
   AudioProbeResult
 } from '../tools/audio-process/manifest'
 import type { ImageProbeResult } from '../tools/image-process/manifest'
+import type { VideoProbeResult } from '../tools/upscale/manifest'
+import type { ModelLibrary, ModelProgress } from '../tools/upscale/library'
 import type { PdfImageFormat, PdfOutputOrg } from '../tools/pdf-to-image/manifest'
 
 export const IPC_CHANNELS = {
@@ -22,6 +24,12 @@ export const IPC_CHANNELS = {
   SETTINGS_UPDATE: 'workbench:settings:update',
   DEPS_CHECK: 'workbench:deps:check',
   DEPS_SET_OVERRIDE: 'workbench:deps:set-override',
+  MODELS_LIST: 'workbench:models:list',
+  MODELS_CHECK: 'workbench:models:check',
+  MODELS_INSTALL: 'workbench:models:install',
+  MODELS_CANCEL: 'workbench:models:cancel',
+  MODELS_REMOVE: 'workbench:models:remove',
+  MODELS_PROGRESS: 'workbench:models:progress',
   DIALOG_OPEN_FILES: 'workbench:dialog:open-files',
   DIALOG_OPEN_DIRECTORY: 'workbench:dialog:open-directory',
   FILES_REGISTER_DROPPED: 'workbench:files:register-dropped',
@@ -105,6 +113,12 @@ export interface WorkbenchAPI {
   updateSettings: (patch: AppSettingsPatch) => Promise<AppSettings>
   checkDependencies: (forceRefresh?: boolean) => Promise<DependencyStatus[]>
   setDependencyOverride: (id: DependencyId, binaryPath: string) => Promise<DependencyStatus[]>
+  listModels: () => Promise<ModelLibrary>
+  checkModelUpdates: () => Promise<ModelLibrary>
+  installModel: (id: string) => Promise<void>
+  cancelModelDownload: (id: string) => Promise<boolean>
+  removeModel: (id: string) => Promise<AppSettings>
+  onModelProgress: (listener: (progress: ModelProgress) => void) => () => void
   openFilesDialog: (options?: OpenFilesDialogOptions) => Promise<DroppedFileInfo[]>
   openDirectoryDialog: (title?: string, defaultPath?: string) => Promise<string | null>
   registerDroppedFiles: (files: File[], acceptExtensions?: string[]) => Promise<DroppedFileInfo[]>
@@ -117,6 +131,7 @@ export interface WorkbenchAPI {
   clearFinishedTasks: () => Promise<TaskRecord[]>
   onTasksUpdated: (listener: (tasks: TaskRecord[]) => void) => () => void
   probeImage: (filePath: string) => Promise<ImageProbeResult>
+  probeVideo: (filePath: string) => Promise<VideoProbeResult>
   probeAudio: (filePath: string) => Promise<AudioProbeResult>
   prepareAudioPreview: (req: AudioPreparePreviewRequest) => Promise<AudioPreparePreviewResponse>
   pdfStartSession: (req: PdfStartSessionRequest) => Promise<PdfStartSessionResponse>

@@ -22,6 +22,9 @@ import type { TaskManager } from './task-manager'
 import { probeAudioFile } from '../tools/audio-process/probe'
 import { prepareAudioPreviewFile } from '../tools/audio-process/preview-cache'
 import { probeImageFile } from '../tools/image-process/engine'
+import { probeVideo } from '../tools/upscale/video-probe'
+import { afterRemoval } from '@shared/tools/upscale/library'
+import type { ModelManager } from '../tools/upscale/model-manager'
 import { saveRenderedPdfPage } from '../tools/pdf-to-image/page-writer'
 
 const SettingsPatchSchema = z.object({
@@ -29,6 +32,7 @@ const SettingsPatchSchema = z.object({
   maxConcurrency: z.number().int().min(1).max(8).optional(),
   defaultOutputMode: OutputLocationModeSchema.optional(),
   defaultOutputDir: z.string().optional(),
+  upscaleModelsDir: z.string().optional(),
   defaultConflictPolicy: ConflictPolicySchema.optional(),
   pinnedToolIds: z.array(z.string()).optional(),
   binaryOverrides: z.record(z.string(), z.string()).optional(),
@@ -81,15 +85,17 @@ export interface IpcRouterDeps {
   settingsStore: SettingsStore
   dependencyManager: DependencyManager
   taskManager: TaskManager
+  modelManager: ModelManager
 }
 
 export function registerIpcHandlers(deps: IpcRouterDeps): void {
-  const { getMainWindow, allowlist, settingsStore, dependencyManager, taskManager } = deps
+  const { getMainWindow, allowlist, settingsStore, dependencyManager, taskManager, modelManager } = deps
   const pdfSessions = new Map<string, { outputDir: string; baseName: string }>()
   const allowedDirectories = new Set<string>()
 
   const isAuthorizedShellTarget = async (rawPath: string): Promise<boolean> => {
     const resolved = resolve(rawPath)
+    if (resolved === modelManager.directory) return true
     if (await allowlist.isAllowed(resolved)) return true
     const key = process.platform === 'linux' ? resolved : resolved.toLowerCase()
     if (allowedDirectories.has(key)) return true
@@ -121,6 +127,18 @@ export function registerIpcHandlers(deps: IpcRouterDeps): void {
 
   ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, () => settingsStore.load())
 
+  ipcMain.handle(IPC_CHANNELS.MODELS_LIST, () => modelManager.list())
+  ipcMain.handle(IPC_CHANNELS.MODELS_CHECK, () => modelManager.check())
+  ipcMain.handle(IPC_CHANNELS.MODELS_INSTALL, (_event, id: unknown) => modelManager.install(z.string().parse(id)))
+  ipcMain.handle(IPC_CHANNELS.MODELS_CANCEL, (_event, id: unknown) => modelManager.cancel(z.string().parse(id)))
+  ipcMain.handle(IPC_CHANNELS.MODELS_REMOVE, async (_event, rawId: unknown) => {
+    const id = z.string().parse(rawId)
+    await modelManager.remove(id)
+    const settings = settingsStore.getSnapshot()
+    const toolOptions = afterRemoval(id, settings)
+    return Object.keys(toolOptions).length ? settingsStore.update({toolOptions}) : settings
+  })
+
   ipcMain.handle(IPC_CHANNELS.SETTINGS_UPDATE, async (_event, rawPatch: unknown) => {
     const patch = SettingsPatchSchema.parse(rawPatch) as AppSettingsPatch
     const updated = await settingsStore.update(patch)
@@ -129,6 +147,10 @@ export function registerIpcHandlers(deps: IpcRouterDeps): void {
     }
     if (patch.binaryOverrides !== undefined) {
       dependencyManager.invalidate()
+    }
+    if (patch.upscaleModelsDir !== undefined) {
+      dependencyManager.invalidate('upscayl-bin')
+      dependencyManager.invalidate('realesrgan-ncnn-vulkan')
     }
     return updated
   })
@@ -294,6 +316,12 @@ export function registerIpcHandlers(deps: IpcRouterDeps): void {
 
     if (payload.toolId === 'image-process') {
       return probeImageFile(payload.filePath)
+    }
+
+    if (payload.toolId === 'video-upscale') {
+      const ffprobe = await dependencyManager.resolveBinary('ffprobe')
+      if (!ffprobe) throw new Error('未检测到 FFprobe，请检查设置')
+      return probeVideo(payload.filePath, ffprobe.path)
     }
 
     if (payload.toolId === 'audio-process') {

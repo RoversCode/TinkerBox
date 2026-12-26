@@ -1,6 +1,8 @@
 # TinkerBox
 
-面向个人日常高频需求的跨平台本地桌面工具台（**macOS + Windows**），100% 本地离线运行，支持按需低成本持续扩展新工具。
+面向个人日常高频需求的跨平台桌面工具台（**macOS + Windows**）。文件处理在本机完成。基础功能可离线使用，可选超分模型在用户主动下载或检查更新时连接 ModelScope。
+
+从 [GitHub Releases](https://github.com/RoversCode/TinkerBox/releases/latest) 下载最新版。Windows x64 可选 Setup 安装版或 Portable 便携版，Apple Silicon Mac 可选 DMG 或 ZIP。每个版本附有 `SHA256SUMS.txt`，可用于核对下载的文件。
 
 ## 已内置工具
 
@@ -16,9 +18,16 @@
    - 主进程纯 TypeScript 离线流式解密（零外部依赖无损直出）：支持网易云（`.ncm` / `.uc` / `.uc!`）、QQ / Moo 音乐（`.qmc0/.qmc2/.qmc3/.qmcflac/.qmcogg/.tkm/.tm*/.bkc*` 及内嵌 EKey 的 `.mflac/.mgg/.mmp4`）、酷我（`.kwm`）、酷狗（`.kgm/.kgma/.vpr` v3）、虾米（`.xm`）、喜马拉雅（`.x2m/.x3m`）；对新版外置密钥文件精准识别并支持手动导入 JSON/CSV 外部 EKey 映射表
    - 通用音频编解码器（FFmpeg 驱动）：支持任意音频及加密音乐一步转码为 MP3 / FLAC / M4A(AAC) / WAV / Opus / OGG / ALAC / AIFF，自由选择采样率（8k–192k，含编码器安全钳制）、码率（CBR / VBR）、位深（16/24/32f）、声道、EBU R128 响度归一化、标签命名规则与同步复制 `.lrc` 歌词，内置原曲/产物同进度 A/B 对比试听条
 
+4. **图片超分 (`image-upscale`)**
+   - 批量导入照片和透明素材，选择 2×、3× 或 4×，保存 PNG、JPG 或 WebP。支持拖动分隔线对比细节、查看实际像素和多方向推理（TTA）。
+5. **视频超分 (`video-upscale`)**
+   - 直接拖入多段视频或文件夹，每个输入独立导出为 MP4。可选 NanoVSR 多帧推理、AnimeVideo v3 或本机 Upscayl 模型。支持当前帧试算、音轨保留、帧间降噪、进度和取消。
+   - 安装包内置 Real-ESRGAN Lite 和 NanoVSR 644K。自动发现本机 Upscayl，也可在「更多设置」中选择自定义 NCNN 模型目录。[模型选型、实测与使用限制](docs/super-resolution.md)
+
 ## 核心工作台能力
 
-- **首页智能拖放分流**：把任意图片或 PDF（或文件夹）直接拖进首页，自动匹配并带入对应工具
+- **模型管理**。通过侧栏或超分工具内的「管理与下载模型」访问。可从 [ModelScope](https://modelscope.cn/models/ChengHee/TinkerBox-Upscale-Models) 匿名下载、更新、修复或删除模型，图片和视频分别记住选择。[模型存放位置与发布流程](docs/model-center.md)
+- **首页智能拖放分流**：支持图片、视频、PDF、音频与文件夹。一个文件能由多个工具处理时，可自行选择入口。
 - **`Cmd/Ctrl + K` 快速搜索**：键盘直达所有工具与页面
 - **后台持久化任务队列**：有界并发调度、进度节流、随时取消、原子临时文件落盘（失败/取消自动清理 `.part.*.tmp`，绝不污染目录）、支持一键在 Finder / 资源管理器定位结果
 - **设置与外部依赖探测**：参数自动记忆、深浅色主题切换、四级二进制探测链（兼容 macOS GUI 进程找不到 Homebrew 路径的问题，为未来扩展本地命令行工具做好准备）
@@ -33,6 +42,10 @@
 # 安装依赖（自动复制 pdfjs 离线静态资源并就绪 Electron 二进制）
 npm install
 
+# 开发时准备本地媒体工具和模型（正式打包命令已包含这两步）
+npm run prepare:ffmpeg
+npm run prepare:upscale
+
 # 本地开发启动
 npm run dev
 
@@ -45,7 +58,7 @@ npm run package:mac      # macOS arm64 (.dmg / .zip)
 npm run package:win      # Windows x64 (NSIS 安装包 + 免安装便携版)
 ```
 
-> **Windows 构建提示**：`sharp` 包含平台原生动态库，不能把 macOS 的 `node_modules` 直接拷到 Windows 打包。在 Windows 机器上拉取代码后执行 `npm ci && npm run package:win`，或直接推送 `v*` 标签 / 在 GitHub Actions 中手动触发 `.github/workflows/build.yml` 自动产出双端安装包。
+> **Windows 发布**。每个正式版本都通过 SSH 在指定 Windows x64 真机上安装依赖、原生打包，并分别运行安装版和便携版进行验收。GitHub Actions 只验证源码。详见 [构建和发布流程](AGENTS.md) 与 [Windows 实机验收记录](docs/windows-verification.md)。
 
 ## 如何快速新增一个工具
 

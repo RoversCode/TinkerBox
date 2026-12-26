@@ -25,6 +25,7 @@ function parseFlag(name, fallback) {
 const TARGET_PLATFORM = parseFlag('platform', process.platform)
 const TARGET_ARCH = parseFlag('arch', process.arch)
 const TARGET_KEY = `${TARGET_PLATFORM}-${TARGET_ARCH}`
+const ARCHIVE = parseFlag('archive', '')
 const OUT_DIR = join(ROOT_DIR, 'resources', 'bin', TARGET_KEY)
 
 const PINNED_SOURCES = {
@@ -42,9 +43,11 @@ const PINNED_SOURCES = {
   },
   'win32-x64': {
     bundle: {
-      url: 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-10-15-30/ffmpeg-n8.1.4-18-g22b33bc196-win64-lgpl-8.1.zip',
-      sha256: 'a00f68c60228cd7ba35e2d6b0be4123b81e073c4108b8e4672a1b329ef344a13',
-      latestApi: 'https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest'
+      url: 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-26-12-40/ffmpeg-n8.1.4-49-gaa9f7a5289-win64-lgpl-8.1.zip',
+      sha256: 'a88dcfab06cbd4e652bd06d87d53bb22fda3ec8bf13d4621219c7c887cf7e2e6',
+      // The matching build from the rolling release has a different directory name in its ZIP.
+      rollingSha256: '5896695b1fa124b8d515500d66d9e230cf1fd6e77ee6fc16c6aec07156f69030',
+      latestApi: 'https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/latest'
     }
   }
 }
@@ -206,46 +209,55 @@ async function fetchWinX64(workDir) {
   const extractDir = join(workDir, 'extract-win64')
   await mkdir(extractDir, { recursive: true })
 
-  try {
-    console.log('[prepare:ffmpeg] Downloading pinned BtbN LGPL FFmpeg bundle for win32-x64...')
-    await downloadAndVerify(spec.url, zipPath, spec.sha256)
-  } catch (pinnedErr) {
-    console.warn(
-      `[prepare:ffmpeg] Pinned BtbN archive unavailable (${pinnedErr.message}); querying latest release...`
-    )
-    const apiRes = await fetch(spec.latestApi, {
-      headers: { 'User-Agent': 'TinkerBox-Build/1.0', Accept: 'application/vnd.github+json' }
-    })
-    if (!apiRes.ok) {
-      throw new Error(`Failed to query BtbN releases API: HTTP ${apiRes.status}`)
+  if (ARCHIVE) {
+    await copyFile(resolve(ARCHIVE), zipPath)
+    const actual = await sha256File(zipPath)
+    if (![spec.sha256, spec.rollingSha256].includes(actual)) {
+      throw new Error('Windows FFmpeg SHA-256 mismatch')
     }
-    const release = await apiRes.json()
-    const assets = Array.isArray(release.assets) ? release.assets : []
-    const asset =
-      assets.find(
-        (a) =>
-          typeof a.name === 'string' &&
-          a.name.includes('win64-lgpl') &&
-          !a.name.includes('shared') &&
-          a.name.endsWith('.zip') &&
-          a.name.includes('n8.1')
-      ) ??
-      assets.find(
-        (a) =>
-          typeof a.name === 'string' &&
-          a.name.includes('win64-lgpl') &&
-          !a.name.includes('shared') &&
-          a.name.endsWith('.zip')
+  } else {
+    try {
+      console.log('[prepare:ffmpeg] Downloading pinned BtbN LGPL FFmpeg bundle for win32-x64...')
+      await downloadAndVerify(spec.url, zipPath, spec.sha256)
+    } catch (pinnedErr) {
+      console.warn(
+        `[prepare:ffmpeg] Pinned BtbN archive unavailable (${pinnedErr.message}); querying latest release...`
       )
+      const apiRes = await fetch(spec.latestApi, {
+        headers: { 'User-Agent': 'TinkerBox-Build/1.0', Accept: 'application/vnd.github+json' }
+      })
+      if (!apiRes.ok) {
+        throw new Error(`Failed to query BtbN releases API: HTTP ${apiRes.status}`)
+      }
+      const release = await apiRes.json()
+      const assets = Array.isArray(release.assets) ? release.assets : []
+      const asset =
+        assets.find(
+          (a) =>
+            typeof a.name === 'string' &&
+            a.name.includes('win64-lgpl') &&
+            !a.name.includes('shared') &&
+            a.name.endsWith('.zip') &&
+            a.name.includes('n8.1')
+        ) ??
+        assets.find(
+          (a) =>
+            typeof a.name === 'string' &&
+            a.name.includes('win64-lgpl') &&
+            !a.name.includes('shared') &&
+            a.name.endsWith('.zip')
+        )
 
-    if (!asset?.browser_download_url) {
-      throw new Error('Could not find win64-lgpl zip asset in BtbN latest release')
+      if (!asset?.browser_download_url) {
+        throw new Error('Could not find win64-lgpl zip asset in BtbN latest release')
+      }
+      const expectedSha =
+        typeof asset.digest === 'string' && asset.digest.startsWith('sha256:')
+          ? asset.digest.slice('sha256:'.length)
+          : undefined
+      if (!expectedSha) throw new Error('Missing official Windows FFmpeg SHA-256')
+      await downloadAndVerify(asset.browser_download_url, zipPath, expectedSha)
     }
-    const expectedSha =
-      typeof asset.digest === 'string' && asset.digest.startsWith('sha256:')
-        ? asset.digest.slice('sha256:'.length)
-        : undefined
-    await downloadAndVerify(asset.browser_download_url, zipPath, expectedSha)
   }
 
   extractZip(zipPath, extractDir)
@@ -280,7 +292,7 @@ async function main() {
   const ffprobeTarget = join(OUT_DIR, `ffprobe${ext}`)
 
   if (
-    !FORCE &&
+    !FORCE && !ARCHIVE &&
     (await fileExists(ffmpegTarget)) &&
     (await fileExists(ffprobeTarget)) &&
     verifyBinaryRuns(ffmpegTarget) &&

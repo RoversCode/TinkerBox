@@ -27,6 +27,7 @@ export interface TaskOutputArtifact {
 export interface TaskRecord {
   id: string
   toolId: string
+  model?: string
   title: string
   inputPath?: string
   status: TaskStatus

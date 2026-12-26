@@ -8,8 +8,9 @@ import {
 } from '@shared/core/settings'
 import type { DroppedFileInfo, TaskRecord } from '@shared/core/task-types'
 import type { DependencyId, ToolManifestDTO } from '@shared/core/tool-manifest'
+import type { UpscaleKind } from '@shared/tools/upscale/manifest'
 
-export type ActiveView = 'home' | 'tool' | 'settings'
+export type ActiveView = 'home' | 'tool' | 'settings' | 'models'
 
 interface WorkbenchState {
   initialized: boolean
@@ -19,6 +20,7 @@ interface WorkbenchState {
   dependencies: DependencyStatus[]
   tasks: TaskRecord[]
   activeView: ActiveView
+  modelKind: UpscaleKind
   activeToolId: string | null
   commandPaletteOpen: boolean
   taskDrawerOpen: boolean
@@ -27,6 +29,7 @@ interface WorkbenchState {
   init: () => Promise<() => void>
   setActiveHome: () => void
   setActiveSettings: () => void
+  openModels: (kind?: UpscaleKind) => void
   openTool: (toolId: string, initialFiles?: DroppedFileInfo[]) => void
   consumePendingFiles: (toolId: string) => DroppedFileInfo[]
   setCommandPaletteOpen: (open: boolean) => void
@@ -48,6 +51,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
   dependencies: [],
   tasks: [],
   activeView: 'home',
+  modelKind: 'image',
   activeToolId: null,
   commandPaletteOpen: false,
   taskDrawerOpen: false,
@@ -81,6 +85,12 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
   setActiveHome: () => set({ activeView: 'home', activeToolId: null }),
 
   setActiveSettings: () => set({ activeView: 'settings', activeToolId: null }),
+
+  openModels: (kind) => set((state) => ({
+    activeView: 'models', activeToolId: null,
+    modelKind: kind ?? (state.activeToolId === 'video-upscale' ? 'video'
+      : state.activeToolId === 'image-upscale' ? 'image' : state.modelKind)
+  })),
 
   openTool: (toolId, initialFiles) => {
     set((state) => {

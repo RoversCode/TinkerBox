@@ -1,6 +1,6 @@
 {
   "name": "tinkerbox",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Cross-platform personal desktop utility workbench for macOS and Windows",
   "main": "./out/main/index.js",
@@ -9,18 +9,21 @@
     "prepare:electron": "node scripts/ensure-electron-binary.mjs",
     "prepare:pdfjs": "node scripts/copy-pdfjs-assets.mjs",
     "prepare:ffmpeg": "node scripts/prepare-ffmpeg.mjs",
+    "prepare:upscale": "node scripts/prepare-upscale.mjs",
+    "prepare:coreml": "node scripts/prepare-coreml.mjs",
     "dev": "npm run prepare:electron && npm run prepare:pdfjs && electron-vite dev",
     "build": "npm run prepare:pdfjs && electron-vite build",
     "preview": "npm run prepare:electron && npm run build && electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "package:mac": "node scripts/prepare-ffmpeg.mjs --platform=darwin --arch=arm64 && npm run build && electron-builder --mac --arm64 --publish never",
-    "package:mac:dir": "node scripts/prepare-ffmpeg.mjs --platform=darwin --arch=arm64 && npm run build && electron-builder --mac --arm64 --dir --publish never",
-    "package:win": "node scripts/prepare-ffmpeg.mjs --platform=win32 --arch=x64 && npm run build && electron-builder --win --x64 --publish never",
-    "package:win:dir": "node scripts/prepare-ffmpeg.mjs --platform=win32 --arch=x64 && npm run build && electron-builder --win --x64 --dir --publish never"
+    "package:mac": "node scripts/prepare-ffmpeg.mjs --platform=darwin --arch=arm64 && node scripts/prepare-upscale.mjs --platform=darwin --arch=arm64 && npm run build && electron-builder --mac --arm64 --publish never",
+    "package:mac:dir": "node scripts/prepare-ffmpeg.mjs --platform=darwin --arch=arm64 && node scripts/prepare-upscale.mjs --platform=darwin --arch=arm64 && npm run build && electron-builder --mac --arm64 --dir --publish never",
+    "package:win": "node scripts/prepare-ffmpeg.mjs --platform=win32 --arch=x64 && node scripts/prepare-upscale.mjs --platform=win32 --arch=x64 && npm run build && electron-builder --win --x64 --publish never",
+    "package:win:dir": "node scripts/prepare-ffmpeg.mjs --platform=win32 --arch=x64 && node scripts/prepare-upscale.mjs --platform=win32 --arch=x64 && npm run build && electron-builder --win --x64 --dir --publish never"
   },
   "dependencies": {
+    "onnxruntime-node": "1.30.0",
     "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
@@ -34,6 +37,7 @@
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "lucide-react": "^1.89.0",
+    "node-api-headers": "1.9.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -3,8 +3,22 @@ import { delimiter, join } from 'node:path'
 import type { DependencyStatus } from '@shared/core/settings'
 import type { DependencyId } from '@shared/core/tool-manifest'
 import { runProcess } from './process-runner'
+import { findModels, findPortableModels } from '../tools/upscale/models'
 
-const ALL_DEPENDENCIES: DependencyId[] = ['ffmpeg', 'ffprobe']
+const ALL_DEPENDENCIES: DependencyId[] = ['ffmpeg', 'ffprobe', 'upscayl-bin', 'realesrgan-ncnn-vulkan']
+
+function upscaylDirs(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string[] {
+  if (platform === 'darwin') {
+    const applications = env.HOME ? [join(env.HOME, 'Applications'), '/Applications'] : ['/Applications']
+    return applications.map(base => join(base, 'Upscayl.app', 'Contents', 'Resources', 'bin'))
+  }
+  if (platform === 'win32') {
+    const roots = [env.ProgramFiles ?? 'C:\\Program Files']
+    if (env.LOCALAPPDATA) roots.unshift(join(env.LOCALAPPDATA, 'Programs'))
+    return roots.map(base => join(base, 'Upscayl', 'resources', 'bin'))
+  }
+  return ['/opt/Upscayl/resources/bin', '/opt/upscayl/resources/bin']
+}
 
 async function isExecutable(filePath: string): Promise<boolean> {
   try {
@@ -47,6 +61,7 @@ export interface DependencyManagerOptions {
   arch?: string
   env?: NodeJS.ProcessEnv
   getOverrides: () => Record<string, string>
+  getModelsDir?: () => string
 }
 
 export class DependencyManager {
@@ -56,6 +71,7 @@ export class DependencyManager {
   private readonly arch: string
   private readonly env: NodeJS.ProcessEnv
   private readonly getOverrides: () => Record<string, string>
+  private readonly getModelsDir?: () => string
 
   constructor(options: DependencyManagerOptions) {
     this.resourcesPath = options.resourcesPath ?? process.resourcesPath ?? ''
@@ -63,6 +79,7 @@ export class DependencyManager {
     this.arch = options.arch ?? process.arch
     this.env = options.env ?? process.env
     this.getOverrides = options.getOverrides
+    this.getModelsDir = options.getModelsDir
   }
 
   async resolveBinary(
@@ -86,7 +103,9 @@ export class DependencyManager {
     }
 
     // Tier 3: Platform common install directories (solves macOS GUI PATH missing /opt/homebrew/bin)
-    for (const dir of getCommonInstallDirs(this.platform, this.env)) {
+    const commonDirs = getCommonInstallDirs(this.platform, this.env)
+    if (id === 'upscayl-bin') commonDirs.unshift(...upscaylDirs(this.platform, this.env))
+    for (const dir of commonDirs) {
       const candidate = join(dir, binName)
       if (await isExecutable(candidate)) {
         return { path: candidate, source: 'common-path' }
@@ -122,6 +141,22 @@ export class DependencyManager {
     }
 
     try {
+      if (id === 'upscayl-bin' || id === 'realesrgan-ncnn-vulkan') {
+        // Upscayl 2.15 prints usage to stderr and exits 255 for -h.
+        const res = await runProcess(resolved.path, ['-h'], { timeoutMs: 5000 })
+        const portable = id === 'realesrgan-ncnn-vulkan'
+        const usage = portable ? /usage:.*realesrgan-ncnn-vulkan/i : /usage:.*upscayl/i
+        if (!usage.test(res.stderr + res.stdout)) throw new Error('请指定命令行程序 ' + id)
+        const discover = portable ? findPortableModels : findModels
+        const models = [...(await discover(resolved.path, this.getModelsDir?.())).keys()].sort()
+        const name = portable ? 'Real-ESRGAN' : 'Upscayl'
+        const status: DependencyStatus = {
+          id, ...resolved, models, available: models.length > 0,
+          version: models.length ? name + ' · ' + models.length + ' 个本地模型' : '未找到配对的 .param 和 .bin 模型'
+        }
+        this.cache.set(id, status)
+        return status
+      }
       const res = await runProcess(resolved.path, ['-version'], { timeoutMs: 5000 })
       const firstLine = (res.stdout || res.stderr).split(/\r?\n/).find((l) => l.trim().length > 0)
       const status: DependencyStatus = {

@@ -239,10 +239,10 @@ export function SettingsView() {
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                音视频引擎依赖探测（FFmpeg / FFprobe）
+                媒体与超分引擎
               </h2>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                「图片处理」「PDF 转图片」与「音频无损解锁直出」均零外部依赖开箱即用；音频格式转码与采样率/码率调节由 FFmpeg 驱动（正式安装包已内置静态编译版并以独立子进程调用，也可在此手动覆写路径）。
+                内置 FFmpeg、FFprobe 和两款基础超分模型。可在「模型管理」下载更多模型，也可读取本机 Upscayl 的模型。
               </p>
             </div>
             <button
@@ -275,7 +275,7 @@ export function SettingsView() {
                         <XCircle className="h-4 w-4 text-slate-400" />
                       )}
                       <span className="font-mono text-sm font-semibold text-slate-800 dark:text-slate-200">
-                        {dep.id}
+                        {dep.id}{dep.id === 'upscayl-bin' && '（可选）'}
                       </span>
                       {dep.source && (
                         <span className="rounded bg-indigo-500/10 px-1.5 py-0.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">

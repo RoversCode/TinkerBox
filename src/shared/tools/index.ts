@@ -2,9 +2,12 @@ import type { ToolManifest, ToolManifestDTO } from '../core/tool-manifest'
 import { audioProcessManifest } from './audio-process/manifest'
 import { imageProcessManifest } from './image-process/manifest'
 import { pdfToImageManifest } from './pdf-to-image/manifest'
+import { imageUpscaleManifest, videoUpscaleManifest } from './upscale/manifest'
 
 export const TOOL_MANIFESTS: ToolManifest[] = [
   imageProcessManifest,
+  imageUpscaleManifest,
+  videoUpscaleManifest,
   pdfToImageManifest,
   audioProcessManifest
 ]

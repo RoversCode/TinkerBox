@@ -1,0 +1,15 @@
+4xHFA2k and 4xNomos8kSC
+Creator: Philip Hofmann (Phhofm / Phips)
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+Original NCNN FP16 models and license declarations:
+https://github.com/Phhofm/models/tree/43a9792f0b7fda901216fbcceb925af9885eafbd/4xHFA2k
+https://github.com/Phhofm/models/tree/43a9792f0b7fda901216fbcceb925af9885eafbd/4xNomos8kSC
+
+Adaptation by TinkerBox: renamed files to hfa2k-4x and nomos8ksc-4x, and
+renamed the input blob from "input" to "data" for the Real-ESRGAN NCNN
+runtime. The original binary weights are unchanged. The author does not
+endorse this distribution. Both models use RealESRGAN_x4plus pretraining.
+See Real-ESRGAN-LICENSE.txt for the corresponding upstream notice.

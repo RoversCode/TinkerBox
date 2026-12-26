@@ -26,6 +26,8 @@ export function TopBar() {
       ? '首页'
       : activeView === 'settings'
         ? '设置与环境'
+        : activeView === 'models'
+          ? '模型管理'
         : activeTool?.name ?? '工具'
 
   return (

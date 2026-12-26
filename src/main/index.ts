@@ -16,6 +16,8 @@ import {
 import { SettingsStore } from './core/settings-store'
 import { TaskManager } from './core/task-manager'
 import { cleanupAudioPreviewCache } from './tools/audio-process/preview-cache'
+import { cleanupUpscalePreviews } from './tools/upscale/preview'
+import { ModelManager } from './tools/upscale/model-manager'
 import { getBackendToolHandler } from './tools/registry'
 
 // Electron requires registerSchemesAsPrivileged to be called ONCE before app.whenReady().
@@ -23,6 +25,7 @@ protocol.registerSchemesAsPrivileged([APP_CUSTOM_SCHEME, LOCAL_MEDIA_CUSTOM_SCHE
 
 let mainWindow: BrowserWindow | null = null
 let taskManager: TaskManager | null = null
+let modelManager: ModelManager | null = null
 
 function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -88,14 +91,28 @@ if (!gotSingleInstanceLock) {
     const settingsStore = new SettingsStore(app.getPath('userData'))
     const initialSettings = await settingsStore.load()
 
+    const resourcesPath = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources')
     const dependencyManager = new DependencyManager({
-      resourcesPath: app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources'),
-      getOverrides: () => settingsStore.getSnapshot().binaryOverrides
+      resourcesPath,
+      getOverrides: () => settingsStore.getSnapshot().binaryOverrides,
+      getModelsDir: () => settingsStore.getSnapshot().upscaleModelsDir
     })
 
+    const library = new ModelManager({
+      directory: join(app.getPath('userData'), 'models', 'upscale'),
+      isBusy: (id) => taskManager?.usesModel(id) ?? false,
+      onProgress: (progress) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(IPC_CHANNELS.MODELS_PROGRESS, progress)
+        }
+      }
+    })
+    modelManager = library
     taskManager = new TaskManager({
       maxConcurrency: initialSettings.maxConcurrency,
-      resolveHandler: (toolId) => getBackendToolHandler(toolId),
+      resolveHandler: (toolId) => getBackendToolHandler(
+        toolId, settingsStore.getSnapshot().upscaleModelsDir, resourcesPath, (id) => library.resolve(id)
+      ),
       allowOutputPath: async (outputPath) => {
         await allowlist.allow(outputPath)
       },
@@ -118,6 +135,7 @@ if (!gotSingleInstanceLock) {
       allowlist,
       settingsStore,
       dependencyManager,
+      modelManager: library,
       taskManager
     })
 
@@ -144,8 +162,8 @@ if (!gotSingleInstanceLock) {
     if (isShuttingDown || !taskManager) return
     event.preventDefault()
     isShuttingDown = true
-    void Promise.allSettled([taskManager.shutdown(), cleanupAudioPreviewCache()]).finally(() => {
-      app.quit()
-    })
+    void Promise.allSettled([taskManager.shutdown(), modelManager?.shutdown(), cleanupAudioPreviewCache()])
+      .then(cleanupUpscalePreviews)
+      .finally(() => app.quit())
   })
 }

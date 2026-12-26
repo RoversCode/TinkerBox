@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC_CHANNELS, type WorkbenchAPI } from '@shared/core/ipc'
 import type { TaskRecord } from '@shared/core/task-types'
+import type { ModelProgress } from '@shared/tools/upscale/library'
 
 const workbenchApi: WorkbenchAPI = {
   getAppInfo: () => ipcRenderer.invoke(IPC_CHANNELS.APP_INFO),
@@ -11,6 +12,16 @@ const workbenchApi: WorkbenchAPI = {
     ipcRenderer.invoke(IPC_CHANNELS.DEPS_CHECK, forceRefresh),
   setDependencyOverride: (id, binaryPath) =>
     ipcRenderer.invoke(IPC_CHANNELS.DEPS_SET_OVERRIDE, { id, binaryPath }),
+  listModels: () => ipcRenderer.invoke(IPC_CHANNELS.MODELS_LIST),
+  checkModelUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.MODELS_CHECK),
+  installModel: (id) => ipcRenderer.invoke(IPC_CHANNELS.MODELS_INSTALL, id),
+  removeModel: (id) => ipcRenderer.invoke(IPC_CHANNELS.MODELS_REMOVE, id),
+  cancelModelDownload: (id) => ipcRenderer.invoke(IPC_CHANNELS.MODELS_CANCEL, id),
+  onModelProgress: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, progress: ModelProgress) => listener(progress)
+    ipcRenderer.on(IPC_CHANNELS.MODELS_PROGRESS, handler)
+    return () => { ipcRenderer.removeListener(IPC_CHANNELS.MODELS_PROGRESS, handler) }
+  },
   openFilesDialog: (options) => ipcRenderer.invoke(IPC_CHANNELS.DIALOG_OPEN_FILES, options),
   openDirectoryDialog: (title, defaultPath) =>
     ipcRenderer.invoke(IPC_CHANNELS.DIALOG_OPEN_DIRECTORY, { title, defaultPath }),
@@ -48,6 +59,8 @@ const workbenchApi: WorkbenchAPI = {
   },
   probeImage: (filePath) =>
     ipcRenderer.invoke(IPC_CHANNELS.TOOL_PROBE, { toolId: 'image-process', filePath }),
+  probeVideo: (filePath) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TOOL_PROBE, { toolId: 'video-upscale', filePath }),
   probeAudio: (filePath) =>
     ipcRenderer.invoke(IPC_CHANNELS.TOOL_PROBE, { toolId: 'audio-process', filePath }),
   prepareAudioPreview: (req) => ipcRenderer.invoke(IPC_CHANNELS.AUDIO_PREPARE_PREVIEW, req),

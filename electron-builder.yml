@@ -6,19 +6,40 @@ directories:
 files:
   - out/**/*
   - package.json
+  - "!**/node_modules/onnxruntime-node/bin/napi-v6/linux/**"
+  - "!**/node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
+  - "!**/node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/libonnxruntime.1.*.dylib"
 asar: true
 asarUnpack:
   - "**/node_modules/sharp/**/*"
   - "**/node_modules/@img/**/*"
+  - "**/node_modules/onnxruntime-node/**/*"
+  - "**/node_modules/onnxruntime-common/**/*"
+extraResources:
+  - from: resources/upscale
+    to: upscale
+    filter:
+      - "nanovsr.cjs"
+      - "nanovsr-644k.onnx"
+      - "*LICENSE.txt"
+      - "NOTICE.txt"
 mac:
+  files:
+    - out/**/*
+    - "!**/node_modules/onnxruntime-node/bin/napi-v6/win32/**"
   category: public.app-category.utilities
   icon: resources/icons/icon.png
   extraResources:
     - from: resources/bin/darwin-arm64
       to: bin/darwin-arm64
       filter:
-        - "**/*"
-        - "!.gitkeep"
+        - "ffmpeg"
+        - "ffprobe"
+        - "realesrgan-ncnn-vulkan"
+        - "models/upscayl-lite-4x.bin"
+        - "models/upscayl-lite-4x.param"
+        - "nanovsr-coreml.node"
+        - "nanovsr-644k.mlmodelc/**/*"
   target:
     - target: dmg
       arch:
@@ -27,13 +48,20 @@ mac:
       arch:
         - arm64
 win:
+  files:
+    - out/**/*
+    - "!**/node_modules/onnxruntime-node/bin/napi-v6/darwin/**"
   icon: resources/icons/icon.png
   extraResources:
     - from: resources/bin/win32-x64
       to: bin/win32-x64
       filter:
-        - "**/*"
-        - "!.gitkeep"
+        - "ffmpeg.exe"
+        - "ffprobe.exe"
+        - "realesrgan-ncnn-vulkan.exe"
+        - "vcomp140.dll"
+        - "models/upscayl-lite-4x.bin"
+        - "models/upscayl-lite-4x.param"
   target:
     - target: nsis
       arch:

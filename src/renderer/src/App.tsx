@@ -3,6 +3,8 @@ import { CheckCircle2, FolderOpen, Loader2, X } from 'lucide-react'
 import { CommandPalette } from './components/shell/CommandPalette'
 import { HomeView } from './components/shell/HomeView'
 import { SettingsView } from './components/shell/SettingsView'
+import { ModelCenter } from './tools/upscale/ModelCenter'
+import { useModelStore } from './stores/model-store'
 import { Sidebar } from './components/shell/Sidebar'
 import { TaskDrawer } from './components/shell/TaskDrawer'
 import { TopBar } from './components/shell/TopBar'
@@ -18,6 +20,8 @@ export function App() {
   const activeView = useWorkbenchStore((s) => s.activeView)
   const activeToolId = useWorkbenchStore((s) => s.activeToolId)
   const init = useWorkbenchStore((s) => s.init)
+  const initModels = useModelStore((s) => s.initialize)
+  useEffect(() => initModels(), [initModels])
   const [visitedToolIds, setVisitedToolIds] = useState<string[]>([])
   const [bgToast, setBgToast] = useState<{
     id: string
@@ -135,6 +139,7 @@ export function App() {
         <main className="min-h-0 flex-1 overflow-hidden">
           {activeView === 'home' && <HomeView />}
           {activeView === 'settings' && <SettingsView />}
+          {activeView === 'models' && <ModelCenter />}
           {visitedToolIds.map((toolId) => {
             const ToolComponent = TOOL_VIEW_REGISTRY[toolId]
             if (!ToolComponent) return null

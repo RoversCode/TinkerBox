@@ -1,4 +1,5 @@
-import { Home, ListChecks, Pin, Settings, Sparkles } from 'lucide-react'
+import { Boxes, Home, ListChecks, Pin, Settings, Sparkles } from 'lucide-react'
+import { useModelStore } from '@renderer/stores/model-store'
 import { TOOL_CATEGORY_LABELS, type ToolCategory } from '@shared/core/tool-manifest'
 import { useWorkbenchStore } from '@renderer/stores/workbench-store'
 import { ToolIcon } from './ToolIcon'
@@ -15,6 +16,8 @@ export function Sidebar() {
   const taskDrawerOpen = useWorkbenchStore((s) => s.taskDrawerOpen)
   const setActiveHome = useWorkbenchStore((s) => s.setActiveHome)
   const setActiveSettings = useWorkbenchStore((s) => s.setActiveSettings)
+  const openModels = useWorkbenchStore((s) => s.openModels)
+  const downloading = useModelStore((s) => Object.keys(s.transfers).length)
   const openTool = useWorkbenchStore((s) => s.openTool)
   const setTaskDrawerOpen = useWorkbenchStore((s) => s.setTaskDrawerOpen)
 
@@ -153,6 +156,20 @@ export function Sidebar() {
               {tasks.length}
             </span>
           ) : null}
+        </button>
+
+        <button
+          type="button"
+          aria-label="模型管理"
+          onClick={() => openModels()}
+          className={'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition ' +
+            (activeView === 'models'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800/70')}
+        >
+          <Boxes className="h-4 w-4 shrink-0" />
+          <span>模型管理</span>
+          {downloading > 0 && <span className="ml-auto text-xs">{downloading} 个下载中</span>}
         </button>
 
         <button

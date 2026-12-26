@@ -12,6 +12,8 @@ export interface TaskExecutionContext {
 
 export interface BackendToolHandler<TOptions = Record<string, unknown>> {
   toolId: string
+  /** Tasks that share a limited resource (e.g. GPU memory) run one at a time. */
+  exclusiveGroup?: string
   execute: (
     inputPath: string,
     options: TOptions,

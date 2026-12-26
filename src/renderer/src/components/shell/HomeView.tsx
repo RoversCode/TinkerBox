@@ -34,7 +34,7 @@ export function HomeView() {
     setAmbiguousBuckets(null)
 
     if (files.length === 0) {
-      setDropNotice('未检测到可处理的文件，请拖入图片、PDF 或音频/加密音乐文件。')
+      setDropNotice('未检测到可处理的文件，请拖入图片、视频、PDF 或音频文件。')
       return
     }
 
@@ -120,7 +120,7 @@ export function HomeView() {
               拖入任意文件或文件夹，自动匹配工具打开
             </h2>
             <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
-              全部文件 100% 本地离线处理 · 支持图片、PDF 以及网易云 NCM / QQ QMC / 酷狗 / 酷我 / MP3 / FLAC 等音频
+              100% 本地离线处理 · 支持批量图片与视频超分、图片编辑、PDF 转图片和音频转码
             </p>
           </div>
 
@@ -133,7 +133,7 @@ export function HomeView() {
           {ambiguousBuckets && (
             <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-900/60 dark:bg-indigo-950/30">
               <p className="text-xs font-medium text-indigo-900 dark:text-indigo-200">
-                检测到多种类型文件，请选择要优先打开的工具：
+                有多个工具可以处理这些文件，请选择要打开的工具
               </p>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {ambiguousBuckets.map((bucket) => (

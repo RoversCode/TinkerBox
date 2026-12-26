@@ -1,5 +1,7 @@
 import {
   FileImage,
+  Film,
+  ScanLine,
   Image as ImageIcon,
   Layers,
   Music,
@@ -10,6 +12,8 @@ import {
 
 const ICON_MAP: Record<string, React.ComponentType<LucideProps>> = {
   image: ImageIcon,
+  film: Film,
+  scan: ScanLine,
   'file-image': FileImage,
   music: Music,
   terminal: Terminal,

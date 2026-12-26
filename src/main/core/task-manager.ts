@@ -33,6 +33,10 @@ export class TaskManager {
   private readonly controllers = new Map<string, AbortController>()
   private readonly activeTempPaths = new Map<string, Set<string>>()
   private runningCount = 0
+  private readonly activeGroups = new Set<string>()
+  private readonly activeModels = new Map<string, string>()
+  private readonly running = new Set<Promise<void>>()
+  private stopping = false
   private maxConcurrency: number
   private readonly progressThrottleMs: number
   private readonly resolveHandler: (toolId: string) => BackendToolHandler | undefined
@@ -67,6 +71,11 @@ export class TaskManager {
     return task ? { ...task, progress: { ...task.progress } } : undefined
   }
 
+  usesModel(id: string): boolean {
+    return this.queue.some((job) => this.tasks.get(job.taskId)?.model === id) ||
+      [...this.activeModels.values()].includes(id)
+  }
+
   enqueue(payloads: EnqueueTaskPayload[]): TaskRecord[] {
     const created: TaskRecord[] = []
     for (const payload of payloads) {
@@ -74,6 +83,8 @@ export class TaskManager {
       const record: TaskRecord = {
         id,
         toolId: payload.toolId,
+        model: payload.toolId.endsWith('-upscale') && typeof payload.options.model === 'string'
+          ? payload.options.model : undefined,
         title: payload.title,
         inputPath: payload.inputPath,
         status: 'queued',
@@ -241,6 +252,7 @@ export class TaskManager {
   }
 
   async shutdown(): Promise<void> {
+    this.stopping = true
     if (this.emitTimer) {
       clearTimeout(this.emitTimer)
       this.emitTimer = undefined
@@ -250,6 +262,8 @@ export class TaskManager {
     }
     this.controllers.clear()
     this.queue.length = 0
+    // Let handlers close child processes and remove private workspaces before Electron quits.
+    await Promise.allSettled(this.running)
 
     const tempPaths: string[] = []
     for (const set of this.activeTempPaths.values()) {
@@ -262,12 +276,18 @@ export class TaskManager {
   }
 
   private drainQueue(): void {
-    while (this.runningCount < this.maxConcurrency && this.queue.length > 0) {
-      const next = this.queue.shift()
-      if (!next) break
+    while (!this.stopping && this.runningCount < this.maxConcurrency && this.queue.length > 0) {
+      const index = this.queue.findIndex(({ payload }) => {
+        const group = this.resolveHandler(payload.toolId)?.exclusiveGroup
+        return !group || !this.activeGroups.has(group)
+      })
+      if (index < 0) break
+      const [next] = this.queue.splice(index, 1)
       const task = this.tasks.get(next.taskId)
       if (!task || task.status !== 'queued') continue
-      void this.runTask(next.taskId, next.payload)
+      const work = this.runTask(next.taskId, next.payload)
+      this.running.add(work)
+      void work.finally(() => this.running.delete(work))
     }
   }
 
@@ -288,6 +308,8 @@ export class TaskManager {
     this.controllers.set(taskId, controller)
     this.activeTempPaths.set(taskId, new Set())
     this.runningCount++
+    if (handler.exclusiveGroup) this.activeGroups.add(handler.exclusiveGroup)
+    if (task.model) this.activeModels.set(taskId, task.model)
 
     task.status = 'running'
     task.startedAt = Date.now()
@@ -337,6 +359,8 @@ export class TaskManager {
     } finally {
       task.finishedAt = Date.now()
       this.runningCount = Math.max(0, this.runningCount - 1)
+      if (handler.exclusiveGroup) this.activeGroups.delete(handler.exclusiveGroup)
+      this.activeModels.delete(taskId)
       this.controllers.delete(taskId)
       await this.cleanupTempPaths(taskId)
       this.flushEmit()

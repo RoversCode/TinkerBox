@@ -19,6 +19,7 @@ export function CommandPalette() {
   const openTool = useWorkbenchStore((s) => s.openTool)
   const setActiveHome = useWorkbenchStore((s) => s.setActiveHome)
   const setActiveSettings = useWorkbenchStore((s) => s.setActiveSettings)
+  const openModels = useWorkbenchStore((s) => s.openModels)
   const setTaskDrawerOpen = useWorkbenchStore((s) => s.setTaskDrawerOpen)
 
   const [query, setQuery] = useState('')
@@ -98,6 +99,16 @@ export function CommandPalette() {
         }
       },
       {
+        id: 'action:models',
+        title: '打开模型管理',
+        subtitle: '下载、更新或切换图片和视频超分模型 · ModelScope',
+        kind: 'action' as const,
+        onSelect: () => {
+          openModels()
+          setOpen(false)
+        }
+      },
+      {
         id: 'action:settings',
         title: '打开设置与环境检测',
         subtitle: '配置默认输出路径、主题、并发数与外部依赖',
@@ -110,7 +121,7 @@ export function CommandPalette() {
     ].filter((a) => !q || `${a.title} ${a.subtitle}`.toLowerCase().includes(q))
 
     return [...toolItems, ...actions]
-  }, [query, tools, openTool, setActiveHome, setActiveSettings, setTaskDrawerOpen, setOpen])
+  }, [query, tools, openTool, openModels, setActiveHome, setActiveSettings, setTaskDrawerOpen, setOpen])
 
   useEffect(() => {
     if (selectedIdx >= items.length) {

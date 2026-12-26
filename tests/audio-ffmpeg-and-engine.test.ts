@@ -334,8 +334,8 @@ describe('audio-process end-to-end pipeline', () => {
     expect(copiedLrc).toContain('测试歌词')
 
     // 3. Mode 2: one-step NCM -> MP3 (44.1kHz, 192kbps, mono)
-    const resolveRealBin = async (id: 'ffmpeg' | 'ffprobe') =>
-      id === 'ffmpeg' ? ffmpegBin.path : ffprobeBin.path
+    const resolveRealBin: TaskExecutionContext['resolveBinary'] = async (id) =>
+      id === 'ffmpeg' ? ffmpegBin.path : id === 'ffprobe' ? ffprobeBin.path : null
 
     const mp3Artifact = await processAudioFile(
       ncmPath,

@@ -2,7 +2,7 @@ import type { z } from 'zod'
 
 export type ToolCategory = 'document' | 'image' | 'media' | 'dev' | 'other'
 export type ExecutionMode = 'renderer' | 'file-batch' | 'custom-workspace'
-export type DependencyId = 'ffmpeg' | 'ffprobe'
+export type DependencyId = 'ffmpeg' | 'ffprobe' | 'upscayl-bin' | 'realesrgan-ncnn-vulkan'
 
 export interface ToolManifest<TOptionsSchema extends z.ZodTypeAny = z.ZodTypeAny> {
   id: string

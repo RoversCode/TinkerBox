@@ -1,0 +1,13 @@
+The bundled Lite NCNN model is RealESRGAN General x4 v3.
+Upstream: https://github.com/xinntao/Real-ESRGAN
+NCNN conversion: https://github.com/upscayl/custom-models/tree/4b6d2cfa59c7442af115dfc6e50fd8d7d40b96ef/models
+Files: RealESRGAN_General_x4_v3.bin and .param, renamed upscayl-lite-4x.
+See Real-ESRGAN-LICENSE.txt and Real-ESRGAN-ncnn-LICENSE.txt.
+
+The bundled NanoVSR 644K model and optional 1.7M / 5.4M models use weights
+by Filip Pawlicki, Marcel Kańduła, Marcin Pucek and Kamil Dobies.
+Upstream: https://github.com/filippawlicki/nanovsr/releases/tag/v1.0
+Converted for local ONNX and Core ML inference. See NanoVSR-LICENSE.txt.
+
+Optional Real-ESRGAN NCNN models are from the original v0.2.5.0 release.
+https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0

@@ -1,0 +1,181 @@
+{
+  "payload": {
+    "schema": 1,
+    "models": [
+      {
+        "id": "nomos8ksc-4x",
+        "version": "1.0.0",
+        "files": [
+          {
+            "path": "nomos8ksc-4x.param",
+            "bytes": 108037,
+            "sha256": "766758eacc2bc8e81b196f8bb777771452ac9666f77198957cff533188366384"
+          },
+          {
+            "path": "nomos8ksc-4x.bin",
+            "bytes": 33424520,
+            "sha256": "da16e3880d87b177b7c6b659bbd880f8a101b868eb9ebc08d69eaa6d3edc4517"
+          }
+        ]
+      },
+      {
+        "id": "hfa2k-4x",
+        "version": "1.0.0",
+        "files": [
+          {
+            "path": "hfa2k-4x.param",
+            "bytes": 108037,
+            "sha256": "766758eacc2bc8e81b196f8bb777771452ac9666f77198957cff533188366384"
+          },
+          {
+            "path": "hfa2k-4x.bin",
+            "bytes": 33424520,
+            "sha256": "45f90b75c6044fb00a83b046b782a7b3fa4aee1f174d8993cbf1dbb8f04e511a"
+          }
+        ]
+      },
+      {
+        "id": "realesrgan-x4plus",
+        "version": "1.0.0",
+        "files": [
+          {
+            "path": "realesrgan-x4plus.param",
+            "bytes": 116029,
+            "sha256": "35330ececcea33b6c397a72548e788d5d53becee4734c50b7fada36e89f10a86"
+          },
+          {
+            "path": "realesrgan-x4plus.bin",
+            "bytes": 33424520,
+            "sha256": "713ee713b0353afaa27976f0563a64a5043bd70b9bd8936c2e26e25ebcdbcddf"
+          }
+        ]
+      },
+      {
+        "id": "realesrgan-x4plus-anime",
+        "version": "1.0.0",
+        "files": [
+          {
+            "path": "realesrgan-x4plus-anime.param",
+            "bytes": 30290,
+            "sha256": "2b8fb6e0ae4d2d85704ca08c119a2f5ea40add4f2ecd512eb7f4cd44b6127ed4"
+          },
+          {
+            "path": "realesrgan-x4plus-anime.bin",
+            "bytes": 8943500,
+            "sha256": "fe01c269cfd10cdef8e018ab66ebe750cf79c7af4d1f9c16c737e1295229bacc"
+          }
+        ]
+      },
+      {
+        "id": "realesr-animevideov3",
+        "version": "1.0.0",
+        "files": [
+          {
+            "path": "realesr-animevideov3-x2.param",
+            "bytes": 3173,
+            "sha256": "b88ff4f00ebf019a7fdac17fdd45a7fd3665d37509efc5baf2e4da2e24420a04"
+          },
+          {
+            "path": "realesr-animevideov3-x2.bin",
+            "bytes": 1247368,
+            "sha256": "548a36f9c3f4ab8da56cd3b13badf23968bee207b396dad14d04b830e5f2ab2d"
+          },
+          {
+            "path": "realesr-animevideov3-x3.param",
+            "bytes": 3173,
+            "sha256": "d1a5755008791d09b57e3425fc9dd0bd26b00fdf79c606210bc0e693f8230881"
+          },
+          {
+            "path": "realesr-animevideov3-x3.bin",
+            "bytes": 1247368,
+            "sha256": "548a36f9c3f4ab8da56cd3b13badf23968bee207b396dad14d04b830e5f2ab2d"
+          },
+          {
+            "path": "realesr-animevideov3-x4.param",
+            "bytes": 3077,
+            "sha256": "850a248e7c14c27e5bd8cf7265113a9441036a7db63963bb8aa5169d788a435e"
+          },
+          {
+            "path": "realesr-animevideov3-x4.bin",
+            "bytes": 1247368,
+            "sha256": "548a36f9c3f4ab8da56cd3b13badf23968bee207b396dad14d04b830e5f2ab2d"
+          }
+        ]
+      },
+      {
+        "id": "nanovsr-1.7m",
+        "version": "1.0.0",
+        "files": [
+          {
+            "path": "nanovsr-1.7m.onnx",
+            "bytes": 6961012,
+            "sha256": "49aaf8c163452e46ef42258019bb5583bd546b208287bba41d9dfce84b0f7ec0"
+          },
+          {
+            "path": "nanovsr-1.7m.mlmodelc/coremldata.bin",
+            "bytes": 378,
+            "sha256": "f123b1b310a833505970b2512e1598f0d65a3a1a8ef5ccc2a2f31d8cdfb42cf0"
+          },
+          {
+            "path": "nanovsr-1.7m.mlmodelc/metadata.json",
+            "bytes": 1900,
+            "sha256": "133ce5299f999cf3df66bcdcf7aedceef616888c5d8ab63c7dd4aeedc1023108"
+          },
+          {
+            "path": "nanovsr-1.7m.mlmodelc/model.mil",
+            "bytes": 314669,
+            "sha256": "e91b5923762b04eb7bf9bd97b3cef0bb6e37281da4c648d55b95ffcf23b661c8"
+          },
+          {
+            "path": "nanovsr-1.7m.mlmodelc/analytics/coremldata.bin",
+            "bytes": 243,
+            "sha256": "90ddc091a91490042d2a5aff69220928fe990dcc6adc0807eccf77d0d2021f3e"
+          },
+          {
+            "path": "nanovsr-1.7m.mlmodelc/weights/weight.bin",
+            "bytes": 3424960,
+            "sha256": "b4021dec8922b069775613eb8686ed48ad4e333ece97a8bdd674d7ed955c50dd"
+          }
+        ]
+      },
+      {
+        "id": "nanovsr-5.4m",
+        "version": "1.0.0",
+        "files": [
+          {
+            "path": "nanovsr-5.4m.onnx",
+            "bytes": 21969212,
+            "sha256": "d45428a191b167f9356d24efdcdb153dfd0697e317b4b1ecbc594c99fd46c8aa"
+          },
+          {
+            "path": "nanovsr-5.4m.mlmodelc/coremldata.bin",
+            "bytes": 378,
+            "sha256": "1d7f001c9a216377a892161904fe734144a242bc6bba586d330bcfae5af3a55c"
+          },
+          {
+            "path": "nanovsr-5.4m.mlmodelc/metadata.json",
+            "bytes": 1900,
+            "sha256": "3a96aecbf0e3b99b2555c8333cdd4e9d361ac006ae14486306498fc3e1bb227d"
+          },
+          {
+            "path": "nanovsr-5.4m.mlmodelc/model.mil",
+            "bytes": 458794,
+            "sha256": "ac49450421d7925b90f805a96630a63a0be42e68aa676fc3fe0cc70dbc9a5eef"
+          },
+          {
+            "path": "nanovsr-5.4m.mlmodelc/analytics/coremldata.bin",
+            "bytes": 243,
+            "sha256": "b6ebaf94ed7f4967ef3c52a25ec50b579715f89f2ddb2474c81d63ad61370e14"
+          },
+          {
+            "path": "nanovsr-5.4m.mlmodelc/weights/weight.bin",
+            "bytes": 10903040,
+            "sha256": "c2e4ce5ca531aa4a46224e0c87a5aebe173b2d146155c0c533e4fa98a08af18e"
+          }
+        ]
+      }
+    ]
+  },
+  "signature": "PkV+VUblxJPKaOEvxq/vhfiE0+s/zlWYzob6pVmHDxxAFXWNJ5qEOR34OKnfIaX9XyN0X7N5+DSMBCxlGj41DQ==",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEABdqQyE04MJqIpRCceqof/iN+qbMDkEZKcDVII25Xtro=\n-----END PUBLIC KEY-----\n"
+}
